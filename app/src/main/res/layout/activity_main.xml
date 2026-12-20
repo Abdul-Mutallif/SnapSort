@@ -26,6 +26,8 @@
         android:id="@+id/main_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical">
 
         <!-- Top sleek header bar -->
@@ -404,19 +406,23 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Thumb action dock with subtle labels -->
+        <!-- Thumb action dock with subtle labels (clipChildren=false prevents scaled circle clipping) -->
         <LinearLayout
             android:id="@+id/bottom_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingTop="6dp"
+            android:paddingTop="10dp"
             android:paddingBottom="14dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -434,7 +440,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/action_keep_short"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
@@ -446,6 +452,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="28dp"
                 android:layout_marginEnd="28dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -453,6 +461,8 @@
                     android:id="@+id/btn_action_undo"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
+                    android:layout_marginTop="7dp"
+                    android:layout_marginBottom="7dp"
                     android:background="@drawable/bg_btn_undo"
                     android:contentDescription="@string/action_undo_short"
                     android:padding="12dp"
@@ -463,7 +473,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/action_undo_short"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
@@ -472,6 +482,8 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -489,7 +501,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/action_delete_short"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"

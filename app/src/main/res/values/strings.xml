@@ -52,7 +52,7 @@
     <string name="reset_kept_for_album">Reset kept</string>
     <string name="preview_hint">Pinch to zoom · Tap anywhere to close</string>
 
-    <string name="developer_credit">SnapSort v1.0 · by Abdul Mutallif</string>
+    <string name="developer_credit">SnapSort · by Abdul Mutallif</string>
     <string name="developer_welcome_credit">Crafted by Abdul Mutallif</string>
     <string name="developer_intro_by">by Abdul Mutallif</string>
 </resources>

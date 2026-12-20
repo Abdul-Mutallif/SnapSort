@@ -394,7 +394,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             // Dragging LEFT -> KEEP
             edgeGlowLeft.setAlpha(abs * 0.9f);
             edgeGlowRight.setAlpha(0f);
-            float scale = 1f + 0.18f * abs;
+            float scale = 1f + 0.15f * abs;
             btnKeep.setScaleX(scale);
             btnKeep.setScaleY(scale);
             btnKeep.setAlpha(1f);
@@ -405,7 +405,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             // Dragging RIGHT -> DELETE
             edgeGlowRight.setAlpha(abs * 0.9f);
             edgeGlowLeft.setAlpha(0f);
-            float scale = 1f + 0.18f * abs;
+            float scale = 1f + 0.15f * abs;
             btnDelete.setScaleX(scale);
             btnDelete.setScaleY(scale);
             btnDelete.setAlpha(1f);
