@@ -1,73 +1,137 @@
+<div align="center">
+
+<img src=".github/assets/logo.svg" width="96" height="96" alt="SnapSort Logo" />
+
 # SnapSort
 
-**Clean your Android gallery with zero clutter — swipe right to delete, swipe left to keep.**
+**Clean your Android photo gallery in seconds — swipe right to delete, swipe left to keep.**
 
-Crafted by **Abdul Mutallif** · Pure offline & open source.
+[![Latest Release](https://img.shields.io/github/v/release/Abdul-Mutallif/SnapSort?style=for-the-badge&color=22C57E&labelColor=151922)](https://github.com/Abdul-Mutallif/SnapSort/releases/latest)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/Abdul-Mutallif/SnapSort/android.yml?style=for-the-badge&label=CI&labelColor=151922)](https://github.com/Abdul-Mutallif/SnapSort/actions/workflows/android.yml)
+[![Offline](https://img.shields.io/badge/Network-100%25_Offline-22C57E?style=for-the-badge&labelColor=151922)](#why-snapsort-is-pure--secure)
+[![Android](https://img.shields.io/badge/Android-8.0%E2%80%9316-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=151922)](#download--install)
+[![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=151922)](LICENSE)
 
----
+[Download APK](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [Features](#-features) · [Security & Privacy](#-why-snapsort-is-pure--secure) · [Build From Source](#-build-from-source)
 
-## Why SnapSort is Pure & Secure
-
-- **100% Offline (No `INTERNET` permission):** Physically impossible to upload your photos, metadata, or usage data anywhere.
-- **Zero Trackers, Zero Ads, Zero Analytics:** Uses only 3 standard AndroidX libraries (`core`, `dynamicanimation`, `recyclerview`).
-- **Safe Non-Destructive Swiping:** Swiping right moves photos to an in-app **Bin** where you can restore any accidental swipe with one tap before confirming permanent device deletion (`MediaStore.createDeleteRequest` on Android 11+).
-- **Hardened & Auditable:** `android:allowBackup="false"`, non-launcher activities unexported (`exported="false"`), and `dependenciesInfo` disabled for reproducible open-source APKs.
-
----
-
-## Features
-
-- **Swipe Right → Delete (Bin) · Swipe Left → Keep** with 60/120fps physics, spring snap-back, and tactile haptics.
-- **Instant Undo & Bin Restore:** Undo immediately on the deck or open **Bin** anytime to inspect and restore photos.
-- **Hold-to-Flip Compare:** Press & hold **Hold to compare** to flash between the current photo and your previous kept photo.
-- **Direct On-Card Pinch & Double-Tap Zoom:** Inspect faces and focus right on the card (`1×–4×`), plus full-screen preview on tap.
-- **Blurred Ambient Card Fill:** Smooth blurred backdrop inside each card removes flat black letterbox bars.
-- **On-Device Blurry-First Sorting:** Sorts photos locally by Laplacian sharpness, plus **Newest**, **Oldest**, **Largest**, and folder filtering.
-- **Android 8–16 Ready:** Edge-to-edge layout, Android 14+ limited-access support (`READ_MEDIA_VISUAL_USER_SELECTED`), and Material You monochrome launcher icon.
+</div>
 
 ---
 
-## Download & Verify on Your Phone
+## ✨ How It Works
 
-1. Download the signed `SnapSort-v*.apk` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) (or install and auto-update via **Obtainium** using `https://github.com/Abdul-Mutallif/SnapSort`).
-2. *(Optional)* Verify integrity before installing:
-   ```bash
-   sha256sum -c SHA256SUMS.txt
-   apksigner verify --print-certs SnapSort.apk
-   ```
-3. Open the APK on your Android phone and allow **Install unknown apps** if prompted.
-
----
-
-## Build From Source
-
-### Requirements
-- JDK 17
-- Android SDK (Platform 34, Build-Tools 34.0.0)
-
-### 1. Create a Release Signing Key (One-Time, Private!)
-Never share or commit your keystore file or passwords:
-
-```bash
-keytool -genkeypair -v \
-  -keystore release-keystore.jks \
-  -alias snapsort \
-  -keyalg RSA -keysize 4096 -validity 10000
+```text
+   ← Swipe Left                              Swipe Right →
+  ┌──────────────┐                          ┌──────────────┐
+  │   ✓  KEEP    │       [ Photo Card ]     │  🗑  DELETE  │
+  │ Stays safe   │       120Hz Physics      │ Moves to Bin │
+  └──────────────┘                          └──────────────┘
 ```
 
-Copy `keystore.properties.example` to `keystore.properties` and fill in your values (already gitignored).
+1. **Swipe effortlessly without popups** — Swiping right moves unwanted photos straight to the in-app **Bin**; swiping left keeps memories out of your review queue.
+2. **Zero-regret Bin & Undo** — Tap **Undo** immediately on the deck, or open **Bin** anytime to inspect thumbnails and restore mistakes in one tap.
+3. **Free storage in one confirmation** — Tap **Delete from Phone** inside the Bin to erase the batch via Android's native `MediaStore.createDeleteRequest`.
 
-### 2. Run Tests & Build Release APK
+---
+
+## 🚀 Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ 120Hz Physics Deck</h3>
+      Spring snap-back, velocity flicks, non-blocking outgoing fly-off animations, and physical print-stack tilt with reactive edge glows.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🔍 Pinch & Double-Tap Zoom</h3>
+      Pinch (<code>1×–4×</code>) or double-tap directly on any photo card to inspect sharpness and faces — or tap to open full-screen zoom.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>👀 Hold-to-Flip Compare</h3>
+      Press & hold <b>Hold to compare</b> to instantly flash between the current shot and your last kept photo.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🌫️ Blurry First Sort</h3>
+      Offline Laplacian-variance analysis scores image sharpness locally so blurry or out-of-focus photos surface first.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🖼️ Blurred Ambient Cards</h3>
+      Soft ambient blurred fill behind wide or portrait photos removes harsh black letterbox bars inside every card.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📂 Folder & Size Sorting</h3>
+      Filter by <i>All Photos</i>, <i>Camera</i>, <i>Screenshots</i>, or any folder, and sort by <b>Newest</b>, <b>Oldest</b>, <b>Largest</b>, or <b>Blurry First</b>.
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🔒 Why SnapSort is Pure & Secure
+
+| Guarantee | Details |
+| :--- | :--- |
+| **No `INTERNET` permission** | `AndroidManifest.xml` declares zero network permissions — Android prevents any upload or telemetry at the OS level. |
+| **Zero trackers or ads** | Built with only 3 standard AndroidX libraries (`core`, `dynamicanimation`, `recyclerview`) in a ~186 KB APK. |
+| **Safe Scoped Storage** | Supports Android 14+ limited photo selection (`READ_MEDIA_VISUAL_USER_SELECTED`) and OS-confirmed batch deletion. |
+| **Hardened & Reproducible** | `allowBackup="false"`, unexported internal screens (`exported="false"`), and `dependenciesInfo` disabled for clean APKs. |
+
+See [SECURITY.md](SECURITY.md) for the complete security & privacy breakdown.
+
+---
+
+## 📲 Download & Install
+
+1. Download **`SnapSort-v*.apk`** from [**GitHub Releases**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest).
+2. *(Recommended for auto-updates)* Paste `https://github.com/Abdul-Mutallif/SnapSort` into [**Obtainium**](https://github.com/ImranR98/Obtainium) to track and verify signed updates directly from GitHub.
+3. Open the downloaded APK on your phone and allow **Install unknown apps** if prompted.
+
+<details>
+<summary><b>Verify APK Integrity & Permissions (Optional)</b></summary>
+
+Download `SHA256SUMS.txt` alongside the APK and run:
 
 ```bash
+sha256sum -c SHA256SUMS.txt
+apksigner verify --print-certs SnapSort-v*.apk
+aapt dump permissions SnapSort-v*.apk
+```
+
+</details>
+
+---
+
+## 🛠️ Build From Source
+
+**Requirements:** JDK 17 · Android SDK (Platform `34`, Build-Tools `34.0.0`)
+
+```bash
+git clone https://github.com/Abdul-Mutallif/SnapSort.git
+cd SnapSort
 ./gradlew testDebugUnitTest lintVitalRelease assembleRelease
 ```
 
-The output APK is generated at:
-`app/build/outputs/apk/release/app-release.apk`
+The compiled APK is generated at `app/build/outputs/apk/release/app-release.apk`.
+
+<details>
+<summary><b>Release Signing Setup</b></summary>
+
+1. Generate a private keystore (never commit `.jks` files):
+   ```bash
+   keytool -genkeypair -v -keystore release-keystore.jks -alias snapsort -keyalg RSA -keysize 4096 -validity 10000
+   ```
+2. Copy `keystore.properties.example` to `keystore.properties` and fill in your credentials (or pass `SNAPSORT_KEYSTORE_*` environment variables).
+
+</details>
 
 ---
 
-## License
+<div align="center">
 
-MIT License — see [LICENSE](LICENSE).
+Made with ❤️ by **Abdul Mutallif** · Licensed under the [MIT License](LICENSE)
+
+</div>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1C2438"/>
+      <stop offset="100%" stop-color="#0C101A"/>
+    </linearGradient>
+    <linearGradient id="keepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2AE08E"/>
+      <stop offset="100%" stop-color="#169E60"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E4ECF7"/>
+    </linearGradient>
+    <radialGradient id="glowGreen" cx="25%" cy="78%" r="55%">
+      <stop offset="0%" stop-color="#22C57E" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#22C57E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowRed" cx="80%" cy="24%" r="52%">
+      <stop offset="0%" stop-color="#FF4D5E" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#FF4D5E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bgGrad)" stroke="#262D3D" stroke-width="1.5"/>
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#glowGreen)"/>
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#glowRed)"/>
+
+  <g transform="translate(60 60) scale(0.76) translate(-50 -50)">
+    <g transform="rotate(-10 38 52)">
+      <rect x="14" y="12" width="52" height="76" rx="10" fill="url(#keepGrad)"/>
+      <path d="M21.5 27.5 L25.4 31.4 L33.2 23.6 L35.2 25.6 L25.4 35.4 L19.5 29.5 Z" fill="#FFFFFF" fill-opacity="0.95"/>
+    </g>
+
+    <g transform="translate(3 4) rotate(10 58 52)">
+      <rect x="31" y="5" width="58" height="82" rx="10" fill="#000000" fill-opacity="0.38"/>
+    </g>
+
+    <g transform="rotate(10 58 50)">
+      <rect x="31" y="4" width="58" height="82" rx="10" fill="url(#cardGrad)"/>
+      <rect x="38" y="11" width="44" height="51" rx="3" fill="#141B29"/>
+      <circle cx="53" cy="24" r="6.5" fill="#FF4D5E"/>
+      <path d="M38 62 L55 41 L66 53 L73 45 L82 59 L82 62 Z" fill="#273654"/>
+      <path d="M38 62 L51 46 L65 62 Z" fill="#3C527D"/>
+      <rect x="42" y="71" width="36" height="8" rx="4" fill="#FF4D5E"/>
+    </g>
+  </g>
+</svg>
