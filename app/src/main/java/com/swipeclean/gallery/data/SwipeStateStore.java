@@ -15,12 +15,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Persists Bin queue (ordered), Kept IDs, active folder/sort mode, and cached blur/luma metrics.
+ * Persists Bin queue (ordered), Kept IDs, active folder/sort mode,
+ * cached blur scores, and cached 64-bit dHash fingerprints.
  */
 public final class SwipeStateStore {
     private static final String PREFS_NAME = "swipeclean_state_v1";
     private static final String BLUR_PREFS_NAME = "swipeclean_blur_cache_v1";
     private static final String LUMA_PREFS_NAME = "swipeclean_luma_cache_v1";
+    private static final String DHASH_PREFS_NAME = "swipeclean_dhash_cache_v1";
 
     private static final String KEY_BIN_IDS = "bin_ids_csv";
     private static final String KEY_KEPT_IDS = "kept_ids_csv";
@@ -31,12 +33,14 @@ public final class SwipeStateStore {
     private final SharedPreferences prefs;
     private final SharedPreferences blurPrefs;
     private final SharedPreferences lumaPrefs;
+    private final SharedPreferences dHashPrefs;
 
     public SwipeStateStore(Context context) {
         Context app = context.getApplicationContext();
         this.prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         this.blurPrefs = app.getSharedPreferences(BLUR_PREFS_NAME, Context.MODE_PRIVATE);
         this.lumaPrefs = app.getSharedPreferences(LUMA_PREFS_NAME, Context.MODE_PRIVATE);
+        this.dHashPrefs = app.getSharedPreferences(DHASH_PREFS_NAME, Context.MODE_PRIVATE);
     }
 
     public List<Long> getBinIds() {
@@ -83,10 +87,6 @@ public final class SwipeStateStore {
         return loadFloatMap(blurPrefs);
     }
 
-    public Map<Long, Float> loadLumaScores() {
-        return loadFloatMap(lumaPrefs);
-    }
-
     public void saveImageMetrics(Map<Long, BlurDetector.ImageMetrics> metrics) {
         if (metrics == null || metrics.isEmpty()) {
             return;
@@ -104,6 +104,36 @@ public final class SwipeStateStore {
         }
         blurEditor.apply();
         lumaEditor.apply();
+    }
+
+    public Map<Long, Long> loadDHashes() {
+        Map<String, ?> all = dHashPrefs.getAll();
+        Map<Long, Long> out = new HashMap<>(all.size());
+        for (Map.Entry<String, ?> entry : all.entrySet()) {
+            try {
+                long id = Long.parseLong(entry.getKey());
+                if (entry.getValue() instanceof Long) {
+                    out.put(id, (Long) entry.getValue());
+                } else if (entry.getValue() instanceof Number) {
+                    out.put(id, ((Number) entry.getValue()).longValue());
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    public void saveDHashes(Map<Long, Long> hashes) {
+        if (hashes == null || hashes.isEmpty()) {
+            return;
+        }
+        SharedPreferences.Editor editor = dHashPrefs.edit();
+        for (Map.Entry<Long, Long> entry : hashes.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                editor.putLong(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        editor.apply();
     }
 
     private static Map<Long, Float> loadFloatMap(SharedPreferences sp) {

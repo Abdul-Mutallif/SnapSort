@@ -1,6 +1,7 @@
 package com.swipeclean.gallery.model;
 
 import com.swipeclean.gallery.data.BlurDetector;
+import com.swipeclean.gallery.data.DuplicateDetector;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -16,8 +17,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Pure state machine managing the swipe queue, sort modes, kept history,
- * bin queue, compare photo tracking, and undo stack.
+ * Pure state machine managing the swipe queue, sort modes (including Blurry First & Duplicates),
+ * kept history, bin queue, compare photo tracking, and undo stack.
  * Mapping: RIGHT -> DELETE (move to Bin), LEFT -> KEEP.
  */
 public final class SwipeSession {
@@ -32,7 +33,8 @@ public final class SwipeSession {
         NEWEST,
         OLDEST,
         LARGEST,
-        BLURRY_FIRST
+        BLURRY_FIRST,
+        DUPLICATES
     }
 
     public static final class SwipeAction {
@@ -52,6 +54,9 @@ public final class SwipeSession {
     private final Set<Long> keptIds = new HashSet<>();
     private final LinkedHashSet<Long> binIds = new LinkedHashSet<>();
     private final Map<Long, Float> blurScores = new HashMap<>();
+    private final Map<Long, Long> dHashMap = new HashMap<>();
+    private final Map<Long, String> duplicateBadges = new HashMap<>();
+    private final Map<Long, PhotoItem> duplicateCompareTargets = new HashMap<>();
     private final ArrayDeque<SwipeAction> undoStack = new ArrayDeque<>();
 
     private String activeBucketId = AlbumBucket.ALL_ID;
@@ -117,6 +122,63 @@ public final class SwipeSession {
         return score != null ? score : -1f;
     }
 
+    public void setDHashes(Map<Long, Long> hashes) {
+        dHashMap.clear();
+        if (hashes != null) {
+            dHashMap.putAll(hashes);
+        }
+    }
+
+    public void mergeDHashes(Map<Long, Long> hashes) {
+        if (hashes != null && !hashes.isEmpty()) {
+            dHashMap.putAll(hashes);
+        }
+    }
+
+    public Map<Long, Long> snapshotDHashes() {
+        return new HashMap<>(dHashMap);
+    }
+
+    public List<PhotoItem> snapshotUnreviewedInActiveBucket() {
+        List<PhotoItem> out = new ArrayList<>();
+        for (PhotoItem item : allPhotos) {
+            if (matchesActiveBucket(item) && !binIds.contains(item.id) && !keptIds.contains(item.id)) {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    public List<PhotoItem> snapshotKeptInActiveBucket() {
+        List<PhotoItem> out = new ArrayList<>();
+        for (PhotoItem item : allPhotos) {
+            if (matchesActiveBucket(item) && keptIds.contains(item.id) && !binIds.contains(item.id)) {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    public void applyDuplicateResult(DuplicateDetector.DuplicateResult result) {
+        deck.clear();
+        duplicateBadges.clear();
+        duplicateCompareTargets.clear();
+        if (result == null) {
+            return;
+        }
+        for (PhotoItem item : result.orderedDuplicates) {
+            if (matchesActiveBucket(item) && !binIds.contains(item.id) && !keptIds.contains(item.id)) {
+                deck.add(item);
+            }
+        }
+        duplicateBadges.putAll(result.badgeLabels);
+        duplicateCompareTargets.putAll(result.compareTargets);
+    }
+
+    public String getDuplicateBadge(long photoId) {
+        return duplicateBadges.get(photoId);
+    }
+
     public void setSortMode(SortMode mode) {
         SortMode next = mode != null ? mode : SortMode.NEWEST;
         if (next != sortMode) {
@@ -143,11 +205,42 @@ public final class SwipeSession {
     }
 
     public PhotoItem getComparePhoto() {
+        PhotoItem top = currentCard();
+        if (sortMode == SortMode.DUPLICATES && top != null) {
+            PhotoItem dupTarget = duplicateCompareTargets.get(top.id);
+            if (dupTarget != null && !binIds.contains(dupTarget.id)) {
+                return dupTarget;
+            }
+        }
         return comparePhoto;
     }
 
     public void rebuildDeck() {
         deck.clear();
+        duplicateBadges.clear();
+        duplicateCompareTargets.clear();
+
+        if (sortMode == SortMode.DUPLICATES) {
+            List<PhotoItem> unreviewed = new ArrayList<>();
+            List<PhotoItem> keptRefs = new ArrayList<>();
+            for (PhotoItem item : allPhotos) {
+                if (!matchesActiveBucket(item) || binIds.contains(item.id)) {
+                    continue;
+                }
+                if (keptIds.contains(item.id)) {
+                    keptRefs.add(item);
+                } else {
+                    unreviewed.add(item);
+                }
+            }
+            DuplicateDetector.DuplicateResult dupResult =
+                    DuplicateDetector.buildDuplicateDeck(unreviewed, keptRefs, dHashMap);
+            deck.addAll(dupResult.orderedDuplicates);
+            duplicateBadges.putAll(dupResult.badgeLabels);
+            duplicateCompareTargets.putAll(dupResult.compareTargets);
+            return;
+        }
+
         for (PhotoItem item : allPhotos) {
             if (binIds.contains(item.id) || keptIds.contains(item.id)) {
                 continue;
@@ -200,10 +293,27 @@ public final class SwipeSession {
         return sortMode == SortMode.BLURRY_FIRST;
     }
 
+    public boolean needsDuplicateScan() {
+        return sortMode == SortMode.DUPLICATES;
+    }
+
     public List<PhotoItem> getUnscannedPhotosInActiveBucket() {
         List<PhotoItem> missing = new ArrayList<>();
         for (PhotoItem item : deck) {
             if (!blurScores.containsKey(item.id)) {
+                missing.add(item);
+            }
+        }
+        return missing;
+    }
+
+    public List<PhotoItem> getUnscannedDHashPhotosInActiveBucket() {
+        List<PhotoItem> missing = new ArrayList<>();
+        for (PhotoItem item : allPhotos) {
+            if (!matchesActiveBucket(item) || binIds.contains(item.id)) {
+                continue;
+            }
+            if (!dHashMap.containsKey(item.id)) {
                 missing.add(item);
             }
         }
@@ -316,6 +426,9 @@ public final class SwipeSession {
         }
         for (Long id : removed) {
             blurScores.remove(id);
+            dHashMap.remove(id);
+            duplicateBadges.remove(id);
+            duplicateCompareTargets.remove(id);
         }
         Iterator<PhotoItem> it = allPhotos.iterator();
         while (it.hasNext()) {

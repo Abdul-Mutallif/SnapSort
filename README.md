@@ -9,7 +9,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/Abdul-Mutallif/SnapSort?style=for-the-badge&color=22C57E&labelColor=151922)](https://github.com/Abdul-Mutallif/SnapSort/releases/latest)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/Abdul-Mutallif/SnapSort/android.yml?style=for-the-badge&label=CI&labelColor=151922)](https://github.com/Abdul-Mutallif/SnapSort/actions/workflows/android.yml)
 [![Offline](https://img.shields.io/badge/Network-100%25_Offline-22C57E?style=for-the-badge&labelColor=151922)](#why-snapsort-is-pure--secure)
-[![Android](https://img.shields.io/badge/Android-8.0%E2%80%9316-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=151922)](#download--install)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white&labelColor=151922)](#download--install)
 [![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=151922)](LICENSE)
 
 [Download APK](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [Features](#-features) · [Security & Privacy](#-why-snapsort-is-pure--secure) · [Build From Source](#-build-from-source)
@@ -63,8 +63,8 @@
       Soft ambient blurred fill behind wide or portrait photos removes harsh black letterbox bars inside every card.
     </td>
     <td width="50%" valign="top">
-      <h3>📂 Folder & Size Sorting</h3>
-      Filter by <i>All Photos</i>, <i>Camera</i>, <i>Screenshots</i>, or any folder, and sort by <b>Newest</b>, <b>Oldest</b>, <b>Largest</b>, or <b>Blurry First</b>.
+      <h3>📂 Folder, Blur & Duplicate Sorting</h3>
+      Filter by <i>All Photos</i>, <i>Camera</i>, <i>Screenshots</i>, or any folder, and sort by <b>Newest</b>, <b>Oldest</b>, <b>Largest</b>, <b>Blurry First</b>, or <b>Duplicates</b>.
     </td>
   </tr>
 </table>

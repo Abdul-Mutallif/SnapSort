@@ -127,6 +127,18 @@
                     android:text="@string/sort_blurry"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chip_sort_duplicates"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="8dp"
+                    android:gravity="center"
+                    android:paddingStart="15dp"
+                    android:paddingEnd="15dp"
+                    android:text="@string/sort_duplicates"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </HorizontalScrollView>
 

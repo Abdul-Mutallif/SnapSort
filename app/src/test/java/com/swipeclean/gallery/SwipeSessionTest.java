@@ -158,6 +158,47 @@ public class SwipeSessionTest {
     }
 
     @Test
+    public void duplicatesModeOrdersClustersAndResolvesCompareTargets() {
+        SwipeSession session = new SwipeSession();
+        PhotoItem pSmall = photo(1, "cam", "Camera", 1700000010L, 1200);
+        PhotoItem pLarge = photo(2, "cam", "Camera", 1700000012L, 4800);
+        PhotoItem pUnique = photo(3, "cam", "Camera", 1700000030L, 2500);
+        PhotoItem pMatchesKept = photo(4, "cam", "Camera", 1700000050L, 2200);
+        PhotoItem keptRef = photo(5, "cam", "Camera", 1700000048L, 3000);
+
+        session.loadState(
+                Arrays.asList(pSmall, pLarge, pUnique, pMatchesKept, keptRef),
+                Collections.emptyList(),
+                Collections.singleton(keptRef.id));
+
+        Map<Long, Long> hashes = new HashMap<>();
+        hashes.put(pSmall.id, 0x1111111111111111L);
+        hashes.put(pLarge.id, 0x1111111111111110L);
+        hashes.put(pUnique.id, 0xEEEEEEEEEEEEEEEEL);
+        hashes.put(pMatchesKept.id, 0x00FF00FF00FF00FFL);
+        hashes.put(keptRef.id, 0x00FF00FF00FF00FEL);
+
+        session.setDHashes(hashes);
+        session.setSortMode(SwipeSession.SortMode.DUPLICATES);
+
+        assertTrue(session.needsDuplicateScan());
+        assertFalse(session.needsBlurScan());
+        assertTrue(session.getUnscannedDHashPhotosInActiveBucket().isEmpty());
+        assertEquals(Arrays.asList(pLarge, pSmall, pMatchesKept), session.peekUpcoming(5));
+        assertEquals("Match 1/2", session.getDuplicateBadge(pLarge.id));
+        assertEquals("Match 2/2", session.getDuplicateBadge(pSmall.id));
+        assertEquals("Similar to kept", session.getDuplicateBadge(pMatchesKept.id));
+
+        session.swipeCurrent(SwipeSession.Decision.KEEP);
+        assertEquals(pSmall, session.currentCard());
+        assertEquals(pLarge, session.getComparePhoto());
+
+        session.swipeCurrent(SwipeSession.Decision.DELETE);
+        assertEquals(pMatchesKept, session.currentCard());
+        assertEquals(keptRef, session.getComparePhoto());
+    }
+
+    @Test
     public void permanentlyDeletedPhotosRemovedEverywhere() {
         SwipeSession session = new SwipeSession();
         PhotoItem p1 = photo(11, "cam", "Camera", 1700000011L, 500);

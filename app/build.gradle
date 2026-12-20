@@ -22,8 +22,8 @@ android {
         applicationId 'com.swipeclean.gallery'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.0.1'
+        versionCode 3
+        versionName '1.1.0'
     }
 
     // Strip Google Play encrypted DependencyInfoBlock for pure reproducible open-source APKs

@@ -25,6 +25,7 @@
     <string name="empty_title">All caught up!</string>
     <string name="empty_subtitle_bin">You have %1$d photos (%2$s) waiting in the Bin.</string>
     <string name="empty_subtitle_clean">No unreviewed photos left in this folder.</string>
+    <string name="empty_subtitle_duplicates">No duplicate or burst photos found in this folder.</string>
     <string name="action_open_bin">Open Bin</string>
     <string name="action_review_again">Review Kept Photos</string>
 
@@ -47,7 +48,9 @@
     <string name="sort_oldest">Oldest</string>
     <string name="sort_largest">Largest</string>
     <string name="sort_blurry">Blurry First</string>
+    <string name="sort_duplicates">Duplicates</string>
     <string name="blur_scanning_status">Scanning sharpness · %1$d / %2$d</string>
+    <string name="dup_scanning_status">Scanning duplicates · %1$d / %2$d</string>
 
     <string name="reset_kept_for_album">Reset kept</string>
     <string name="preview_hint">Pinch to zoom · Tap anywhere to close</string>

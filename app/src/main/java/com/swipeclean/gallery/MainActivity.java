@@ -27,6 +27,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.swipeclean.gallery.data.BlurDetector;
+import com.swipeclean.gallery.data.DuplicateDetector;
 import com.swipeclean.gallery.data.MediaRepository;
 import com.swipeclean.gallery.data.PhotoBitmapLoader;
 import com.swipeclean.gallery.data.SwipeStateStore;
@@ -59,6 +60,8 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
     private SwipeStateStore store;
     private BlurDetector.ScanHandle activeBlurScan;
+    private DuplicateDetector.ScanHandle activeDuplicateScan;
+    private int duplicateBuildGeneration = 0;
     private boolean hasRequestedPermissionOnce = false;
     private boolean isLoadingGallery = false;
     private boolean introActive = false;
@@ -97,6 +100,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         session.setActiveBucket(store.getActiveBucketId());
         session.setSortMode(store.getSortMode());
         session.setBlurScores(store.loadBlurScores());
+        session.setDHashes(store.loadDHashes());
 
         bindViews();
         applyEdgeToEdgeInsets();
@@ -133,7 +137,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        cancelBlurScan();
+        cancelBackgroundScans();
         mainHandler.removeCallbacksAndMessages(null);
         ioExecutor.shutdownNow();
     }
@@ -164,6 +168,12 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
         deckView.setListener(this);
         deckView.setClutterTagLookup(photoId -> {
+            if (session.getSortMode() == SwipeSession.SortMode.DUPLICATES) {
+                String dupBadge = session.getDuplicateBadge(photoId);
+                if (dupBadge != null) {
+                    return dupBadge;
+                }
+            }
             if (BlurDetector.isBlurrySuspect(session.getBlurScore(photoId))) {
                 return getString(R.string.badge_blurry);
             }
@@ -504,7 +514,14 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     }
 
     private void maybeStartBlurScanIfNeeded() {
-        cancelBlurScan();
+        cancelBackgroundScans();
+        if (session.needsDuplicateScan()) {
+            startDuplicateScanOrRebuild();
+            return;
+        }
+        if (!isLoadingGallery) {
+            loadingSpinner.setVisibility(View.GONE);
+        }
         if (!session.needsBlurScan()) {
             txtBlurScanStatus.setVisibility(View.GONE);
             return;
@@ -540,6 +557,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
+                    activeBlurScan = null;
                     store.saveImageMetrics(newMetrics);
                     session.mergeImageMetrics(newMetrics);
                     txtBlurScanStatus.setVisibility(View.GONE);
@@ -552,10 +570,87 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         });
     }
 
-    private void cancelBlurScan() {
+    private void startDuplicateScanOrRebuild() {
+        final int generation = duplicateBuildGeneration;
+        List<PhotoItem> unscanned = session.getUnscannedDHashPhotosInActiveBucket();
+        if (unscanned.isEmpty()) {
+            if (!isLoadingGallery) {
+                loadingSpinner.setVisibility(View.GONE);
+            }
+            txtBlurScanStatus.setVisibility(View.GONE);
+            deckView.refreshTopBadges();
+            updateHeaderAndButtons();
+            return;
+        }
+
+        int total = unscanned.size();
+        txtBlurScanStatus.setText(getString(R.string.dup_scanning_status, 0, total));
+        txtBlurScanStatus.setVisibility(View.VISIBLE);
+        if (session.getRemainingCount() == 0) {
+            emptyView.setVisibility(View.GONE);
+            loadingSpinner.setVisibility(View.VISIBLE);
+        }
+
+        activeDuplicateScan = DuplicateDetector.scanBatch(this, unscanned, new DuplicateDetector.ScanListener() {
+            @Override
+            public void onProgress(int completed, int totalCount) {
+                mainHandler.post(() -> {
+                    if (!isDestroyed() && generation == duplicateBuildGeneration && session.needsDuplicateScan()) {
+                        txtBlurScanStatus.setText(getString(R.string.dup_scanning_status, completed, totalCount));
+                    }
+                });
+            }
+
+            @Override
+            public void onFinished(Map<Long, Long> newHashes, boolean cancelled) {
+                if (cancelled) {
+                    return;
+                }
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed() || generation != duplicateBuildGeneration) {
+                        return;
+                    }
+                    activeDuplicateScan = null;
+                    store.saveDHashes(newHashes);
+                    session.mergeDHashes(newHashes);
+                    if (!session.needsDuplicateScan()) {
+                        loadingSpinner.setVisibility(View.GONE);
+                        txtBlurScanStatus.setVisibility(View.GONE);
+                        return;
+                    }
+
+                    final List<PhotoItem> unreviewedSnap = session.snapshotUnreviewedInActiveBucket();
+                    final List<PhotoItem> keptSnap = session.snapshotKeptInActiveBucket();
+                    final Map<Long, Long> hashSnap = session.snapshotDHashes();
+                    ioExecutor.execute(() -> {
+                        DuplicateDetector.DuplicateResult result =
+                                DuplicateDetector.buildDuplicateDeck(unreviewedSnap, keptSnap, hashSnap);
+                        mainHandler.post(() -> {
+                            if (isFinishing() || isDestroyed()
+                                    || generation != duplicateBuildGeneration
+                                    || !session.needsDuplicateScan()) {
+                                return;
+                            }
+                            loadingSpinner.setVisibility(View.GONE);
+                            txtBlurScanStatus.setVisibility(View.GONE);
+                            session.applyDuplicateResult(result);
+                            refreshDeckAndUi();
+                        });
+                    });
+                });
+            }
+        });
+    }
+
+    private void cancelBackgroundScans() {
+        duplicateBuildGeneration++;
         if (activeBlurScan != null) {
             activeBlurScan.cancel();
             activeBlurScan = null;
+        }
+        if (activeDuplicateScan != null) {
+            activeDuplicateScan.cancel();
+            activeDuplicateScan = null;
         }
     }
 
@@ -579,8 +674,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         txtBinBadge.setText(binCount > 0 ? (getString(R.string.bin_label) + " (" + binCount + ")") : getString(R.string.bin_label));
 
         boolean hasCard = remaining > 0;
+        boolean scanningDuplicates = activeDuplicateScan != null && !hasCard;
         deckView.setVisibility(hasCard ? View.VISIBLE : View.GONE);
-        emptyView.setVisibility(hasCard ? View.GONE : View.VISIBLE);
+        emptyView.setVisibility((hasCard || scanningDuplicates) ? View.GONE : View.VISIBLE);
         bottomActions.setVisibility(View.VISIBLE);
 
         btnKeep.setEnabled(hasCard);
@@ -590,14 +686,16 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         btnUndo.setEnabled(session.canUndo());
         btnUndo.setAlpha(session.canUndo() ? 1f : 0.30f);
 
-        if (!hasCard) {
+        if (!hasCard && !scanningDuplicates) {
             if (binCount > 0) {
                 String bytes = FormatUtils.formatBytes(session.getBinTotalBytes());
                 txtEmptySubtitle.setText(getString(R.string.empty_subtitle_bin, binCount, bytes));
                 btnEmptyOpenBin.setVisibility(View.VISIBLE);
                 btnEmptyOpenBin.setText(getString(R.string.action_open_bin) + " (" + binCount + ")");
             } else {
-                txtEmptySubtitle.setText(R.string.empty_subtitle_clean);
+                txtEmptySubtitle.setText(session.needsDuplicateScan()
+                        ? R.string.empty_subtitle_duplicates
+                        : R.string.empty_subtitle_clean);
                 btnEmptyOpenBin.setVisibility(View.GONE);
             }
         }
@@ -615,6 +713,8 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
     private String sortLabelSuffix(SwipeSession.SortMode mode) {
         switch (mode) {
+            case DUPLICATES:
+                return getString(R.string.sort_duplicates);
             case BLURRY_FIRST:
                 return getString(R.string.sort_blurry);
             case LARGEST:

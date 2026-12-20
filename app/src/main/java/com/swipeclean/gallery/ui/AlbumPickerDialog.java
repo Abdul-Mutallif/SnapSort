@@ -160,6 +160,7 @@ public final class AlbumPickerDialog {
         TextView chipOldest = root.findViewById(R.id.chip_sort_oldest);
         TextView chipLargest = root.findViewById(R.id.chip_sort_largest);
         TextView chipBlurry = root.findViewById(R.id.chip_sort_blurry);
+        TextView chipDuplicates = root.findViewById(R.id.chip_sort_duplicates);
 
         int emerald = context.getColor(R.color.keep_emerald);
         int secondary = context.getColor(R.color.text_secondary);
@@ -168,11 +169,13 @@ public final class AlbumPickerDialog {
         styleChip(chipOldest, activeMode == SwipeSession.SortMode.OLDEST, emerald, secondary);
         styleChip(chipLargest, activeMode == SwipeSession.SortMode.LARGEST, emerald, secondary);
         styleChip(chipBlurry, activeMode == SwipeSession.SortMode.BLURRY_FIRST, emerald, secondary);
+        styleChip(chipDuplicates, activeMode == SwipeSession.SortMode.DUPLICATES, emerald, secondary);
 
         chipNewest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.NEWEST));
         chipOldest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.OLDEST));
         chipLargest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.LARGEST));
         chipBlurry.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.BLURRY_FIRST));
+        chipDuplicates.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.DUPLICATES));
     }
 
     private static void styleChip(TextView chip, boolean selected, int selectedColor, int normalColor) {
