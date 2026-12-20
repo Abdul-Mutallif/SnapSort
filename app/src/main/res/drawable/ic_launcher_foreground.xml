@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Scaled 0.72x & optically centered at (54,54) so all corners stay well inside the 66dp adaptive safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.72"
+        android:scaleY="0.72"
+        android:translateX="1"
+        android:translateY="2">
+
+        <!-- Back left card (Keep emerald, tilted -9 deg) -->
+        <group
+            android:pivotX="42"
+            android:pivotY="54"
+            android:rotation="-9">
+            <path android:pathData="M26,35 C26,31.7 28.7,29 32,29 L56,29 C59.3,29 62,31.7 62,35 L62,73 C62,76.3 59.3,79 56,79 L32,79 C28.7,79 26,76.3 26,73 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="62"
+                        android:endY="79"
+                        android:startX="26"
+                        android:startY="29"
+                        android:type="linear">
+                        <item
+                            android:color="#2AE08E"
+                            android:offset="0" />
+                        <item
+                            android:color="#169E60"
+                            android:offset="1" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillAlpha="0.92"
+                android:pathData="M31.5,38 L34.2,40.7 L39.8,35.1 L41.2,36.5 L34.2,43.5 L30.1,39.4 Z" />
+        </group>
+
+        <!-- Soft drop shadow under front card -->
+        <group
+            android:pivotX="58"
+            android:pivotY="56"
+            android:rotation="10"
+            android:translateX="2"
+            android:translateY="3">
+            <path
+                android:fillColor="#55000000"
+                android:pathData="M38,29 C38,25.7 40.7,23 44,23 L74,23 C77.3,23 80,25.7 80,29 L80,73 C80,76.3 77.3,79 74,79 L44,79 C40.7,79 38,76.3 38,73 Z" />
+        </group>
+
+        <!-- Front right card (tilted +10 deg, Delete coral accent) -->
+        <group
+            android:pivotX="58"
+            android:pivotY="54"
+            android:rotation="10">
+            <path android:pathData="M38,28 C38,24.7 40.7,22 44,22 L74,22 C77.3,22 80,24.7 80,28 L80,72 C80,75.3 77.3,78 74,78 L44,78 C40.7,78 38,75.3 38,72 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="80"
+                        android:endY="78"
+                        android:startX="38"
+                        android:startY="22"
+                        android:type="linear">
+                        <item
+                            android:color="#FFFFFF"
+                            android:offset="0" />
+                        <item
+                            android:color="#E5ECF6"
+                            android:offset="1" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <path
+                android:fillColor="#151C2B"
+                android:pathData="M43,29 C43,27.9 43.9,27 45,27 L73,27 C74.1,27 75,27.9 75,29 L75,60 C75,61.1 74.1,62 73,62 L45,62 C43.9,62 43,61.1 43,60 Z" />
+
+            <path
+                android:fillColor="#FF4D5E"
+                android:pathData="M53.5,39.5 A4.5,4.5 0 1,1 53.49,39.5 Z" />
+
+            <path
+                android:fillColor="#273552"
+                android:pathData="M43,62 L55,47 L63,56 L68,50 L75,60 C75,61.1 74.1,62 73,62 Z" />
+
+            <path
+                android:fillColor="#3A4E75"
+                android:pathData="M43,62 L52,51 L62,62 Z" />
+
+            <path
+                android:fillColor="#FF4D5E"
+                android:pathData="M49,68 L69,68 C70.4,68 71.5,69.1 71.5,70.5 C71.5,71.9 70.4,73 69,73 L49,73 C47.6,73 46.5,71.9 46.5,70.5 C46.5,69.1 47.6,68 49,68 Z" />
+        </group>
+    </group>
+</vector>

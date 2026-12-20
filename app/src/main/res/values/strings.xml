@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SnapSort</string>
+
+    <string name="all_photos">All Photos</string>
+    <string name="bin_label">Bin</string>
+    <string name="stamp_keep">KEEP</string>
+    <string name="stamp_delete">DELETE</string>
+    <string name="action_keep_short">Keep</string>
+    <string name="action_undo_short">Undo</string>
+    <string name="action_delete_short">Delete</string>
+    <string name="hint_swipe_left">← Swipe left to keep</string>
+    <string name="hint_swipe_right">Swipe right to delete →</string>
+    <string name="badge_blurry">Blurry</string>
+
+    <string name="compare_hold_label">Hold to compare</string>
+    <string name="compare_overlay_label">PREVIOUS KEPT</string>
+
+    <string name="perm_title">Access Your Photos</string>
+    <string name="perm_subtitle">Swipe left to keep memories, swipe right to move unwanted photos to the Bin. Nothing is erased until you clear the Bin.</string>
+    <string name="perm_grant">Allow Photo Access</string>
+    <string name="perm_settings">Open App Settings</string>
+    <string name="limited_access_banner">Limited photo access · Tap to add more</string>
+
+    <string name="empty_title">All caught up!</string>
+    <string name="empty_subtitle_bin">You have %1$d photos (%2$s) waiting in the Bin.</string>
+    <string name="empty_subtitle_clean">No unreviewed photos left in this folder.</string>
+    <string name="action_open_bin">Open Bin</string>
+    <string name="action_review_again">Review Kept Photos</string>
+
+    <string name="bin_title">Bin</string>
+    <string name="bin_subtitle">%1$d photos · %2$s</string>
+    <string name="bin_empty_title">Bin is empty</string>
+    <string name="bin_empty_subtitle">Photos you swipe right will wait here so you can restore mistakes anytime.</string>
+    <string name="bin_restore_all">Restore All</string>
+    <string name="bin_empty_action">Delete from Phone (%1$d)</string>
+    <string name="bin_tap_hint">Tap a photo to restore · Hold to preview</string>
+    <string name="restored_toast">Restored to gallery</string>
+    <string name="restored_all_toast">Restored %1$d photos</string>
+    <string name="deleted_toast">Deleted %1$d photos from device</string>
+    <string name="delete_cancelled_toast">Cancelled — photos kept safely in Bin</string>
+
+    <string name="album_picker_title">Folders &amp; Sort</string>
+    <string name="sort_section_label">ORDER</string>
+    <string name="folders_section_label">FOLDERS</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_largest">Largest</string>
+    <string name="sort_blurry">Blurry First</string>
+    <string name="blur_scanning_status">Scanning sharpness · %1$d / %2$d</string>
+
+    <string name="reset_kept_for_album">Reset kept</string>
+    <string name="preview_hint">Pinch to zoom · Tap anywhere to close</string>
+
+    <string name="developer_credit">SnapSort v1.0 · by Abdul Mutallif</string>
+    <string name="developer_welcome_credit">Crafted by Abdul Mutallif</string>
+    <string name="developer_intro_by">by Abdul Mutallif</string>
+</resources>
