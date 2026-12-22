@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280">
+  <defs>
+    <linearGradient id="flowBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0F1A"/>
+      <stop offset="100%" stop-color="#07090E"/>
+    </linearGradient>
+    <linearGradient id="glassCard" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="emeraldPanel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22C57E" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#22C57E" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="coralPanel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF4D5E" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FF4D5E" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="violetPanel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="280" rx="26" fill="url(#flowBg)" stroke="url(#rimStroke)" stroke-width="1.4"/>
+
+  <!-- Header Label -->
+  <text x="600" y="38" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#8C99B2" letter-spacing="2.2">ZERO-POPUP SWIPE ENGINE · SAFE TWO-STEP BIN ARCHITECTURE</text>
+
+  <!-- Card 1: Swipe Left Keep -->
+  <g transform="translate(36 62)">
+    <rect x="0" y="0" width="254" height="186" rx="22" fill="url(#emeraldPanel)" stroke="#22C57E" stroke-opacity="0.52" stroke-width="1.4"/>
+    <circle cx="44" cy="44" r="19" fill="#22C57E" fill-opacity="0.24" stroke="#22C57E" stroke-width="1.4"/>
+    <path d="M36 44.5 L41.5 50 L52 38.5" fill="none" stroke="#4ADE80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="76" y="42" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#6EE7B7" letter-spacing="0.8">← SWIPE LEFT</text>
+    <text x="76" y="61" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#F5F7FC">Keep Safe</text>
+    <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Files stay untouched in storage.</text>
+    <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Clears from deck &amp; updates</text>
+    <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Hold-to-Compare reference.</text>
+    <rect x="24" y="156" width="124" height="20" rx="10" fill="#07090E" fill-opacity="0.45"/>
+    <text x="86" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#4ADE80">100% Non-Destructive</text>
+  </g>
+
+  <!-- Arrow 1 <- Center -->
+  <path d="M322 155 L296 155 M303 148 L296 155 L303 162" fill="none" stroke="#4ADE80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 2: Active Deck -->
+  <g transform="translate(330 62)">
+    <rect x="0" y="0" width="254" height="186" rx="22" fill="url(#glassCard)" stroke="url(#rimStroke)" stroke-width="1.4"/>
+    <rect x="24" y="24" width="38" height="38" rx="12" fill="#38BDF8" fill-opacity="0.20" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="33" y="33" width="20" height="20" rx="5" fill="none" stroke="#7DD3FC" stroke-width="2"/>
+    <text x="74" y="42" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#7DD3FC" letter-spacing="0.8">120Hz PHYSICS DECK</text>
+    <text x="74" y="61" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#F5F7FC">Inspect &amp; Decide</text>
+    <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Photos: 1×–4× pinch zoom</text>
+    <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Videos: smooth inline preview</text>
+    <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Docs: PDF page-1 &amp; file info</text>
+    <rect x="24" y="156" width="136" height="20" rx="10" fill="#07090E" fill-opacity="0.55"/>
+    <text x="92" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#7DD3FC">Spring Snap + Instant Undo</text>
+  </g>
+
+  <!-- Arrow 2 Center -> Bin -->
+  <path d="M590 155 L616 155 M609 148 L616 155 L609 162" fill="none" stroke="#FF6B7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 3: Swipe Right to Bin -->
+  <g transform="translate(624 62)">
+    <rect x="0" y="0" width="254" height="186" rx="22" fill="url(#coralPanel)" stroke="#FF4D5E" stroke-opacity="0.52" stroke-width="1.4"/>
+    <circle cx="44" cy="44" r="19" fill="#FF4D5E" fill-opacity="0.24" stroke="#FF4D5E" stroke-width="1.4"/>
+    <path d="M37 40 H51 M41 40 V37.5 H47 V40 M39 40 L40 52 H48 L49 40" fill="none" stroke="#FF8591" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="76" y="42" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#FDA4AF" letter-spacing="0.8">SWIPE RIGHT →</text>
+    <text x="76" y="61" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#F5F7FC">Move to Bin</text>
+    <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">Queued in workspace Bin.</text>
+    <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">Zero storage is deleted yet —</text>
+    <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">100-step Undo or tap Restore.</text>
+    <rect x="24" y="156" width="132" height="20" rx="10" fill="#07090E" fill-opacity="0.45"/>
+    <text x="90" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#FDA4AF">No Accidental Losses</text>
+  </g>
+
+  <!-- Arrow 3 Bin -> Confirm -->
+  <path d="M884 155 L910 155 M903 148 L910 155 L903 162" fill="none" stroke="#A78BFA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 4: Safe Confirm Delete -->
+  <g transform="translate(918 62)">
+    <rect x="0" y="0" width="246" height="186" rx="22" fill="url(#violetPanel)" stroke="#A78BFA" stroke-opacity="0.52" stroke-width="1.4"/>
+    <circle cx="44" cy="44" r="19" fill="#A78BFA" fill-opacity="0.24" stroke="#A78BFA" stroke-width="1.4"/>
+    <path d="M44 34 L52 38 V45 C52 50 48.5 53.5 44 55 C39.5 53.5 36 50 36 45 V38 Z" fill="none" stroke="#DDD6FE" stroke-width="2" stroke-linejoin="round"/>
+    <text x="74" y="42" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#C4B5FD" letter-spacing="0.8">VERIFIED CLEANUP</text>
+    <text x="74" y="61" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#F5F7FC">Confirm &amp; Free</text>
+    <text x="22" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Tap Restore or Restore All</text>
+    <text x="22" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Explicit Delete Permanently</text>
+    <text x="22" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Android OS batch prompt</text>
+    <rect x="22" y="156" width="146" height="20" rx="10" fill="#07090E" fill-opacity="0.50"/>
+    <text x="95" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#DDD6FE">Scoped Storage Compliant</text>
+  </g>
+</svg>
