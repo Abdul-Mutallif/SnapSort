@@ -106,6 +106,14 @@ public final class DuplicateDetector {
     }
 
     public static boolean areSimilar(PhotoItem a, long hashA, PhotoItem b, long hashB) {
+        if (a.isVideo() != b.isVideo()) {
+            return false;
+        }
+        if (a.isVideo() && a.durationMs > 0L && b.durationMs > 0L) {
+            if (Math.abs(a.durationMs - b.durationMs) > 3000L) {
+                return false;
+            }
+        }
         if (!aspectsCompatible(a, b)) {
             return false;
         }
@@ -254,7 +262,7 @@ public final class DuplicateDetector {
         if (item == null) {
             return null;
         }
-        Bitmap thumb = decodeTinyThumb(context, item.id);
+        Bitmap thumb = decodeTinyThumb(context, item);
         if (thumb == null) {
             return null;
         }
@@ -283,9 +291,12 @@ public final class DuplicateDetector {
         }
     }
 
-    private static Bitmap decodeTinyThumb(Context context, long photoId) {
+    @SuppressWarnings("deprecation")
+    private static Bitmap decodeTinyThumb(Context context, PhotoItem item) {
         ContentResolver resolver = context.getApplicationContext().getContentResolver();
-        Uri uri = MediaRepository.uriForId(photoId);
+        Uri uri = item.contentUri != null && !item.contentUri.isEmpty()
+                ? Uri.parse(item.contentUri)
+                : MediaRepository.uriForId(item.mediaType, item.id);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
@@ -295,6 +306,21 @@ public final class DuplicateDetector {
                 }
             } catch (Throwable ignored) {
             }
+        }
+
+        if (item.isVideo()) {
+            try {
+                Bitmap vBmp = android.provider.MediaStore.Video.Thumbnails.getThumbnail(
+                        resolver,
+                        item.id,
+                        android.provider.MediaStore.Video.Thumbnails.MICRO_KIND,
+                        null);
+                if (vBmp != null) {
+                    return vBmp;
+                }
+            } catch (Throwable ignored) {
+            }
+            return null;
         }
 
         try {

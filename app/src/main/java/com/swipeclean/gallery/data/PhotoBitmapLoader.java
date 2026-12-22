@@ -2,19 +2,33 @@ package com.swipeclean.gallery.data;
 
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
+import android.graphics.drawable.Drawable;
+import android.graphics.pdf.PdfRenderer;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
 import android.util.LruCache;
+import android.util.Size;
 import android.widget.ImageView;
 
 import com.swipeclean.gallery.model.PhotoItem;
+import com.swipeclean.gallery.model.WorkspaceMode;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.HashSet;
@@ -24,21 +38,62 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * High-speed LRU bitmap cache and multi-threaded subsampled decoder with lookahead prefetch
- * plus tiny blurred ambient fill generation for edge-to-edge card presentation.
+ * High-speed LRU bitmap cache and multi-threaded decoder supporting Images, Video thumbnails,
+ * APK app icons, and native PDF inspection & rendering with zero external dependencies.
  */
 public final class PhotoBitmapLoader {
     public interface BitmapCallback {
         void onBitmapReady(Bitmap bitmap);
     }
 
+    public interface ColorCallback {
+        void onColorReady(int mutedTintColor);
+    }
+
+    public interface ApkCallback {
+        void onApkInfoReady(ApkInfo info);
+    }
+
+    public static final class PdfInspectResult {
+        public final int pageCount;
+        public final boolean locked;
+
+        public PdfInspectResult(int pageCount, boolean locked) {
+            this.pageCount = pageCount;
+            this.locked = locked;
+        }
+    }
+
+    public static final class ApkInfo {
+        public final Bitmap icon;
+        public final String appLabel;
+        public final String versionName;
+
+        public ApkInfo(Bitmap icon, String appLabel, String versionName) {
+            this.icon = icon;
+            this.appLabel = appLabel != null ? appLabel : "";
+            this.versionName = versionName != null ? versionName : "";
+        }
+
+        public boolean hasIcon() {
+            return icon != null && !icon.isRecycled();
+        }
+    }
+
     private static final int AMBIENT_BLUR_MAX_EDGE = 48;
+    private static final int MAX_PDF_RENDER_EDGE = 1280;
+    private static final int APK_ICON_SIZE_PX = 144;
+    private static final long APK_TEMP_COPY_MAX_BYTES = 64L * 1024L * 1024L;
+    private static final Object PDF_RENDER_LOCK = new Object();
     private static volatile PhotoBitmapLoader instance;
 
     private final LruCache<String, Bitmap> cache;
-    private final LruCache<Long, Bitmap> ambientBlurCache;
+    private final LruCache<String, Bitmap> ambientBlurCache;
+    private final LruCache<String, ApkInfo> apkInfoCache;
+    private final LruCache<String, Integer> dominantColorCache;
     private final ExecutorService foregroundPool;
     private final ExecutorService prefetchPool;
+    private final ExecutorService metadataPool;
     private final Handler mainHandler;
     private final Set<String> inFlightKeys = Collections.synchronizedSet(new HashSet<>());
 
@@ -51,9 +106,12 @@ public final class PhotoBitmapLoader {
                 return Math.max(1, value.getByteCount() / 1024);
             }
         };
-        ambientBlurCache = new LruCache<Long, Bitmap>(64);
+        ambientBlurCache = new LruCache<>(64);
+        apkInfoCache = new LruCache<>(48);
+        dominantColorCache = new LruCache<>(64);
         foregroundPool = Executors.newFixedThreadPool(2);
         prefetchPool = Executors.newFixedThreadPool(2);
+        metadataPool = Executors.newSingleThreadExecutor();
         mainHandler = new Handler(Looper.getMainLooper());
     }
 
@@ -68,8 +126,8 @@ public final class PhotoBitmapLoader {
         return instance;
     }
 
-    private static String cacheKey(long id, int maxEdgePx) {
-        return id + "@" + maxEdgePx;
+    private static String cacheKey(PhotoItem item, int maxEdgePx) {
+        return item.cacheKeyPrefix() + "@" + maxEdgePx;
     }
 
     public void loadInto(
@@ -81,9 +139,6 @@ public final class PhotoBitmapLoader {
         loadIntoWithAmbient(context, item, maxEdgePx, target, null, onLoaded);
     }
 
-    /**
-     * Loads the main sharp bitmap into target and an ultra-smooth blurred ambient fill into ambientTarget.
-     */
     public void loadIntoWithAmbient(
             Context context,
             PhotoItem item,
@@ -94,14 +149,15 @@ public final class PhotoBitmapLoader {
         if (item == null || target == null) {
             return;
         }
-        String key = cacheKey(item.id, maxEdgePx);
+        String key = cacheKey(item, maxEdgePx);
+        String ambKey = item.cacheKeyPrefix();
         target.setTag(key);
         if (ambientTarget != null) {
             ambientTarget.setTag(key);
         }
 
         Bitmap cached = cache.get(key);
-        Bitmap cachedAmbient = ambientBlurCache.get(item.id);
+        Bitmap cachedAmbient = ambientBlurCache.get(ambKey);
         if (cached != null && !cached.isRecycled()) {
             target.setImageBitmap(cached);
             if (ambientTarget != null) {
@@ -110,7 +166,7 @@ public final class PhotoBitmapLoader {
                 } else {
                     Bitmap ambient = createAmbientBlur(cached);
                     if (ambient != null) {
-                        ambientBlurCache.put(item.id, ambient);
+                        ambientBlurCache.put(ambKey, ambient);
                         ambientTarget.setImageBitmap(ambient);
                     } else {
                         ambientTarget.setImageDrawable(null);
@@ -130,7 +186,7 @@ public final class PhotoBitmapLoader {
         Context appContext = context.getApplicationContext();
         foregroundPool.execute(() -> {
             Bitmap decoded = getOrDecode(appContext, item, maxEdgePx, key);
-            Bitmap ambient = decoded != null ? getOrCreateAmbient(item.id, decoded) : null;
+            Bitmap ambient = decoded != null ? getOrCreateAmbient(ambKey, decoded) : null;
             mainHandler.post(() -> {
                 if (!key.equals(target.getTag())) {
                     return;
@@ -155,7 +211,7 @@ public final class PhotoBitmapLoader {
             callback.onBitmapReady(null);
             return;
         }
-        String key = cacheKey(item.id, maxEdgePx);
+        String key = cacheKey(item, maxEdgePx);
         Bitmap cached = cache.get(key);
         if (cached != null && !cached.isRecycled()) {
             callback.onBitmapReady(cached);
@@ -175,17 +231,18 @@ public final class PhotoBitmapLoader {
         Context appContext = context.getApplicationContext();
         for (PhotoItem item : upcoming) {
             if (item == null) continue;
-            String key = cacheKey(item.id, maxEdgePx);
+            if (item.isDocument() && !item.isPdf()) continue;
+            String key = cacheKey(item, maxEdgePx);
             if (cache.get(key) != null || !inFlightKeys.add(key)) {
                 continue;
             }
             prefetchPool.execute(() -> {
                 try {
                     if (cache.get(key) == null) {
-                        Bitmap decoded = decodeSampledBitmap(appContext, item, maxEdgePx);
+                        Bitmap decoded = decodeItemBitmap(appContext, item, maxEdgePx);
                         if (decoded != null) {
                             cache.put(key, decoded);
-                            getOrCreateAmbient(item.id, decoded);
+                            getOrCreateAmbient(item.cacheKeyPrefix(), decoded);
                         }
                     }
                 } finally {
@@ -196,9 +253,16 @@ public final class PhotoBitmapLoader {
     }
 
     public void evictPhoto(long id) {
-        ambientBlurCache.remove(id);
+        evictItem(WorkspaceMode.IMAGES, id);
+    }
+
+    public void evictItem(WorkspaceMode mode, long id) {
+        String prefix = (mode != null ? mode.name() : WorkspaceMode.IMAGES.name()) + "_" + id;
+        ambientBlurCache.remove(prefix);
+        apkInfoCache.remove(prefix);
+        dominantColorCache.remove(prefix);
         for (String key : cache.snapshot().keySet()) {
-            if (key.startsWith(id + "@")) {
+            if (key.startsWith(prefix + "@")) {
                 cache.remove(key);
             }
         }
@@ -209,29 +273,282 @@ public final class PhotoBitmapLoader {
         if (existing != null && !existing.isRecycled()) {
             return existing;
         }
-        Bitmap decoded = decodeSampledBitmap(context, item, maxEdgePx);
+        Bitmap decoded = decodeItemBitmap(context, item, maxEdgePx);
         if (decoded != null) {
             cache.put(key, decoded);
         }
         return decoded;
     }
 
-    private Bitmap getOrCreateAmbient(long id, Bitmap decoded) {
-        Bitmap existing = ambientBlurCache.get(id);
+    private Bitmap getOrCreateAmbient(String ambKey, Bitmap decoded) {
+        Bitmap existing = ambientBlurCache.get(ambKey);
         if (existing != null && !existing.isRecycled()) {
             return existing;
         }
         Bitmap created = createAmbientBlur(decoded);
         if (created != null) {
-            ambientBlurCache.put(id, created);
+            ambientBlurCache.put(ambKey, created);
+            dominantColorCache.put(ambKey, extractDominantColor(created));
         }
         return created;
     }
 
+    public void loadDominantColorAsync(
+            Context context, PhotoItem item, int maxEdgePx, ColorCallback callback) {
+        if (callback == null || item == null) {
+            return;
+        }
+        String ambKey = item.cacheKeyPrefix();
+        Integer cached = dominantColorCache.get(ambKey);
+        if (cached != null) {
+            callback.onColorReady(cached);
+            return;
+        }
+        Bitmap amb = ambientBlurCache.get(ambKey);
+        if (amb != null && !amb.isRecycled()) {
+            int col = extractDominantColor(amb);
+            dominantColorCache.put(ambKey, col);
+            callback.onColorReady(col);
+            return;
+        }
+        if (item.isDocument() && !item.isPdf()) {
+            callback.onColorReady(0);
+            return;
+        }
+        Context appContext = context.getApplicationContext();
+        String cacheKey = cacheKey(item, maxEdgePx);
+        metadataPool.execute(() -> {
+            Bitmap bmp = getOrDecode(appContext, item, maxEdgePx, cacheKey);
+            int color = 0;
+            if (bmp != null && !bmp.isRecycled()) {
+                Bitmap ambient = getOrCreateAmbient(ambKey, bmp);
+                Integer computed = dominantColorCache.get(ambKey);
+                color = computed != null ? computed : extractDominantColor(ambient != null ? ambient : bmp);
+            }
+            final int finalColor = color;
+            mainHandler.post(() -> callback.onColorReady(finalColor));
+        });
+    }
+
     /**
-     * Scales source to ~48px longest edge and applies fast 2-pass separable box blur.
-     * Upscaled by GPU bilinear filtering in ImageView, this yields a soft creamy blur in <0.2ms.
+     * Samples the ambient thumbnail across a sparse grid and returns a saturated, muted color
+     * suitable for subtle adaptive backdrop refraction behind dark glass cards.
      */
+    public static int extractDominantColor(Bitmap src) {
+        if (src == null || src.isRecycled()) {
+            return 0;
+        }
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= 0 || h <= 0) {
+            return 0;
+        }
+        int stepX = Math.max(1, w / 8);
+        int stepY = Math.max(1, h / 8);
+        long rSum = 0L;
+        long gSum = 0L;
+        long bSum = 0L;
+        long weightSum = 0L;
+        float[] hsv = new float[3];
+        for (int y = stepY / 2; y < h; y += stepY) {
+            for (int x = stepX / 2; x < w; x += stepX) {
+                int px = src.getPixel(x, y);
+                Color.colorToHSV(px, hsv);
+                // Favor colorful pixels while ignoring blown highlights and near-black shadow noise.
+                if (hsv[2] < 0.10f) continue;
+                int weight = Math.round(1f + hsv[1] * 6f);
+                rSum += Color.red(px) * weight;
+                gSum += Color.green(px) * weight;
+                bSum += Color.blue(px) * weight;
+                weightSum += weight;
+            }
+        }
+        if (weightSum == 0L) {
+            return 0;
+        }
+        int r = (int) (rSum / weightSum);
+        int g = (int) (gSum / weightSum);
+        int b = (int) (bSum / weightSum);
+        return Color.rgb(r, g, b);
+    }
+
+    public void loadApkInfoAsync(Context context, PhotoItem item, ApkCallback callback) {
+        if (callback == null) {
+            return;
+        }
+        if (item == null || !item.isApk() || item.contentUri == null || item.contentUri.isEmpty()) {
+            callback.onApkInfoReady(new ApkInfo(null, "", ""));
+            return;
+        }
+        String key = item.cacheKeyPrefix();
+        ApkInfo cached = apkInfoCache.get(key);
+        if (cached != null && (cached.icon == null || !cached.icon.isRecycled())) {
+            callback.onApkInfoReady(cached);
+            return;
+        }
+        Context appContext = context.getApplicationContext();
+        metadataPool.execute(() -> {
+            ApkInfo info = extractApkInfo(appContext, item);
+            apkInfoCache.put(key, info);
+            mainHandler.post(() -> callback.onApkInfoReady(info));
+        });
+    }
+
+    private static ApkInfo extractApkInfo(Context appContext, PhotoItem item) {
+        String directPath = resolveReadableApkPath(appContext, item);
+        if (directPath != null) {
+            return parseApkFile(appContext, directPath);
+        }
+        if (item.sizeBytes > APK_TEMP_COPY_MAX_BYTES) {
+            return new ApkInfo(null, "", "");
+        }
+        File tempApk = null;
+        try {
+            tempApk = File.createTempFile("apk_icon_", ".apk", appContext.getCacheDir());
+            try (InputStream in = appContext.getContentResolver().openInputStream(Uri.parse(item.contentUri));
+                 FileOutputStream out = new FileOutputStream(tempApk)) {
+                if (in == null) {
+                    return new ApkInfo(null, "", "");
+                }
+                byte[] buf = new byte[16 * 1024];
+                int read;
+                while ((read = in.read(buf)) != -1) {
+                    out.write(buf, 0, read);
+                }
+            }
+            return parseApkFile(appContext, tempApk.getAbsolutePath());
+        } catch (Throwable ignored) {
+            return new ApkInfo(null, "", "");
+        } finally {
+            if (tempApk != null && tempApk.exists()) {
+                // Always delete temporary copy immediately after extracting icon/label.
+                tempApk.delete();
+            }
+        }
+    }
+
+    private static String resolveReadableApkPath(Context appContext, PhotoItem item) {
+        Uri uri = Uri.parse(item.contentUri);
+        if ("file".equalsIgnoreCase(uri.getScheme())) {
+            String path = uri.getPath();
+            if (path != null && new File(path).canRead()) {
+                return path;
+            }
+            return null;
+        }
+        try (Cursor cursor = appContext.getContentResolver().query(
+                uri,
+                new String[]{MediaStore.MediaColumns.DATA},
+                null,
+                null,
+                null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String path = cursor.getString(0);
+                if (path != null && !path.isEmpty() && new File(path).canRead()) {
+                    return path;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static ApkInfo parseApkFile(Context appContext, String apkPath) {
+        try {
+            PackageManager pm = appContext.getPackageManager();
+            PackageInfo pkgInfo = pm.getPackageArchiveInfo(apkPath, 0);
+            if (pkgInfo == null || pkgInfo.applicationInfo == null) {
+                return new ApkInfo(null, "", "");
+            }
+            pkgInfo.applicationInfo.sourceDir = apkPath;
+            pkgInfo.applicationInfo.publicSourceDir = apkPath;
+
+            String label = "";
+            try {
+                CharSequence rawLabel = pkgInfo.applicationInfo.loadLabel(pm);
+                if (rawLabel != null) {
+                    label = rawLabel.toString().trim();
+                }
+            } catch (Throwable ignored) {
+            }
+            String version = pkgInfo.versionName != null ? pkgInfo.versionName.trim() : "";
+
+            Bitmap iconBmp = null;
+            try {
+                Drawable drawable = pkgInfo.applicationInfo.loadIcon(pm);
+                if (drawable != null) {
+                    iconBmp = Bitmap.createBitmap(
+                            APK_ICON_SIZE_PX, APK_ICON_SIZE_PX, Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(iconBmp);
+                    drawable.setBounds(0, 0, APK_ICON_SIZE_PX, APK_ICON_SIZE_PX);
+                    drawable.draw(canvas);
+                }
+            } catch (Throwable ignored) {
+                iconBmp = null;
+            }
+            return new ApkInfo(iconBmp, label, version);
+        } catch (Throwable ignored) {
+            return new ApkInfo(null, "", "");
+        }
+    }
+
+    public static int getPdfPageCount(Context context, PhotoItem item) {
+        return inspectPdf(context, item).pageCount;
+    }
+
+    public static PdfInspectResult inspectPdf(Context context, PhotoItem item) {
+        if (item == null || !item.isPdf() || item.contentUri == null || item.contentUri.isEmpty()) {
+            return new PdfInspectResult(0, false);
+        }
+        synchronized (PDF_RENDER_LOCK) {
+            ContentResolver resolver = context.getApplicationContext().getContentResolver();
+            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(Uri.parse(item.contentUri), "r")) {
+                if (pfd == null) {
+                    return new PdfInspectResult(0, false);
+                }
+                try (PdfRenderer renderer = new PdfRenderer(pfd)) {
+                    return new PdfInspectResult(renderer.getPageCount(), false);
+                }
+            } catch (SecurityException locked) {
+                return new PdfInspectResult(0, true);
+            } catch (Throwable ignored) {
+                return new PdfInspectResult(0, false);
+            }
+        }
+    }
+
+    public static Bitmap renderPdfPage(Context context, String uriString, int pageIndex, int maxEdgePx) {
+        if (uriString == null || uriString.isEmpty()) {
+            return null;
+        }
+        synchronized (PDF_RENDER_LOCK) {
+            ContentResolver resolver = context.getApplicationContext().getContentResolver();
+            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(Uri.parse(uriString), "r")) {
+                if (pfd == null) return null;
+                try (PdfRenderer renderer = new PdfRenderer(pfd)) {
+                    int total = renderer.getPageCount();
+                    if (total <= 0) return null;
+                    int safeIdx = Math.max(0, Math.min(total - 1, pageIndex));
+                    try (PdfRenderer.Page page = renderer.openPage(safeIdx)) {
+                        int pw = Math.max(1, page.getWidth());
+                        int ph = Math.max(1, page.getHeight());
+                        int cap = Math.min(MAX_PDF_RENDER_EDGE, Math.max(360, maxEdgePx));
+                        float scale = (float) cap / (float) Math.max(pw, ph);
+                        int outW = Math.max(1, Math.round(pw * scale));
+                        int outH = Math.max(1, Math.round(ph * scale));
+                        Bitmap bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+                        Canvas canvas = new Canvas(bmp);
+                        canvas.drawColor(Color.WHITE);
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                        return bmp;
+                    }
+                }
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+    }
+
     public static Bitmap createAmbientBlur(Bitmap src) {
         if (src == null || src.isRecycled() || src.getWidth() < 4 || src.getHeight() < 4) {
             return null;
@@ -313,8 +630,64 @@ public final class PhotoBitmapLoader {
         }
     }
 
+    private static Bitmap decodeItemBitmap(Context context, PhotoItem item, int maxEdgePx) {
+        if (item.isDocument()) {
+            if (item.isPdf()) {
+                return renderPdfPage(context, item.contentUri, 0, maxEdgePx);
+            }
+            return null;
+        }
+        if (item.isVideo()) {
+            return decodeVideoFrame(context, item, maxEdgePx);
+        }
+        return decodeSampledBitmap(context, item, maxEdgePx);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Bitmap decodeVideoFrame(Context context, PhotoItem item, int maxEdgePx) {
+        ContentResolver resolver = context.getContentResolver();
+        Uri uri = item.contentUri != null && !item.contentUri.isEmpty()
+                ? Uri.parse(item.contentUri)
+                : MediaRepository.uriForId(WorkspaceMode.VIDEOS, item.id);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                int target = Math.min(1080, Math.max(320, maxEdgePx));
+                Bitmap bmp = resolver.loadThumbnail(uri, new Size(target, target), null);
+                if (bmp != null) {
+                    return bmp;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        try {
+            Bitmap mini = MediaStore.Video.Thumbnails.getThumbnail(
+                    resolver, item.id, MediaStore.Video.Thumbnails.MINI_KIND, null);
+            if (mini != null) {
+                return mini;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(context, uri);
+            return retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+        } catch (Throwable ignored) {
+            return null;
+        } finally {
+            try {
+                retriever.release();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private static Bitmap decodeSampledBitmap(Context context, PhotoItem item, int maxEdgePx) {
-        Uri uri = MediaRepository.uriForId(item.id);
+        Uri uri = item.contentUri != null && !item.contentUri.isEmpty()
+                ? Uri.parse(item.contentUri)
+                : MediaRepository.uriForId(WorkspaceMode.IMAGES, item.id);
         ContentResolver resolver = context.getContentResolver();
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

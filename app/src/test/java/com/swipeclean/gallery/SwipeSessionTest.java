@@ -212,4 +212,60 @@ public class SwipeSessionTest {
         assertEquals(1, session.getRemainingCount());
         assertEquals(p2, session.currentCard());
     }
+
+    @Test
+    public void videosAndDocumentsWorkspacesSupportDedicatedSortsAndNormalization() {
+        SwipeSession session = new SwipeSession();
+        session.setWorkspaceMode(com.swipeclean.gallery.model.WorkspaceMode.VIDEOS);
+
+        PhotoItem vShort = new PhotoItem(
+                1, "content://v/1", "pocket.mp4", "cam", "Camera",
+                1700000050L, 3_000_000L, 0, 1080, 1920,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 3200L, "video/mp4", 0, "");
+        PhotoItem vLong = new PhotoItem(
+                2, "content://v/2", "concert.mp4", "cam", "Camera",
+                1700000040L, 280_000_000L, 0, 3840, 2160,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 195000L, "video/mp4", 0, "");
+        PhotoItem vMid = new PhotoItem(
+                3, "content://v/3", "clip.mp4", "cam", "Camera",
+                1700000060L, 24_000_000L, 0, 1080, 1920,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 18000L, "video/mp4", 0, "");
+
+        session.loadState(Arrays.asList(vShort, vLong, vMid), Collections.emptyList(), Collections.emptySet());
+        assertEquals("All Videos", session.buildAlbumBuckets().get(0).name);
+
+        session.setSortMode(SwipeSession.SortMode.LONGEST);
+        assertEquals(Arrays.asList(vLong, vMid, vShort), session.peekUpcoming(3));
+
+        session.setSortMode(SwipeSession.SortMode.SHORT_CLIPS);
+        assertEquals(vShort, session.currentCard());
+
+        // Switching to Documents normalizes BLURRY_FIRST / SHORT_CLIPS cleanly to LARGEST
+        session.setWorkspaceMode(com.swipeclean.gallery.model.WorkspaceMode.DOCUMENTS);
+        PhotoItem apkOld = new PhotoItem(
+                10, "content://d/10", "installer.apk", "dl", "Downloads",
+                1700000001L, 45_000_000L, 0, 0, 0,
+                com.swipeclean.gallery.model.WorkspaceMode.DOCUMENTS, 0L, "application/vnd.android.package-archive", 0, "");
+        PhotoItem pdfHuge = new PhotoItem(
+                11, "content://d/11", "book.pdf", "dl", "Downloads",
+                1700000099L, 90_000_000L, 0, 0, 0,
+                com.swipeclean.gallery.model.WorkspaceMode.DOCUMENTS, 0L, "application/pdf", 0, "");
+        session.loadState(Arrays.asList(apkOld, pdfHuge), Collections.emptyList(), Collections.emptySet());
+        assertEquals(SwipeSession.SortMode.LARGEST, session.getSortMode());
+        assertEquals(pdfHuge, session.currentCard());
+
+        session.setSortMode(SwipeSession.SortMode.OLD_APKS);
+        assertEquals(apkOld, session.currentCard());
+
+        // DocTypeFilter isolates PDFs cleanly and updates bucket counts
+        session.setDocTypeFilter(SwipeSession.DocTypeFilter.PDF);
+        assertEquals(Collections.singletonList(pdfHuge), session.peekUpcoming(5));
+        assertEquals("All PDFs", session.buildAlbumBuckets().get(0).name);
+        assertEquals(1, session.buildAlbumBuckets().get(0).unreviewedCount);
+
+        // Switching workspace clears previous items & counts immediately
+        session.setWorkspaceMode(com.swipeclean.gallery.model.WorkspaceMode.IMAGES);
+        assertEquals(0, session.getRemainingCount());
+        assertEquals(0, session.getBinCount());
+    }
 }

@@ -1,13 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#44FF4D5E">
-    <item>
+    android:color="#38FF4D5E">
+    <item android:id="@android:id/mask">
         <shape android:shape="rectangle">
-            <solid android:color="@color/delete_coral_soft" />
-            <stroke
-                android:width="1dp"
-                android:color="#66FF4D5E" />
+            <solid android:color="#FFFFFFFF" />
             <corners android:radius="22dp" />
         </shape>
+    </item>
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <gradient
+                        android:angle="270"
+                        android:startColor="#D13C141F"
+                        android:centerColor="#C9280E16"
+                        android:endColor="#D11D0A10" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="#80FF4D5E" />
+                    <corners android:radius="22dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <gradient
+                        android:angle="270"
+                        android:startColor="#C22E1019"
+                        android:centerColor="#BA1E0B12"
+                        android:endColor="#C215080D" />
+                    <stroke
+                        android:width="1dp"
+                        android:color="#59FF4D5E" />
+                    <corners android:radius="22dp" />
+                </shape>
+            </item>
+        </selector>
     </item>
 </ripple>

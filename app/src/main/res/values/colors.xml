@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_obsidian">#0B0D12</color>
-    <color name="bg_surface">#151922</color>
-    <color name="bg_surface_elevated">#1E2433</color>
-    <color name="bg_card">#12151D</color>
-    <color name="border_subtle">#262D3D</color>
+    <color name="bg_obsidian">#07090E</color>
+    <color name="bg_surface">#CC161C2B</color>
+    <color name="bg_surface_elevated">#DC212A3E</color>
+    <color name="bg_card">#10141E</color>
+    <color name="border_subtle">#33FFFFFF</color>
 
-    <color name="text_primary">#F4F6FA</color>
-    <color name="text_secondary">#9AA3B5</color>
-    <color name="text_muted">#636C80</color>
+    <color name="text_primary">#F5F7FC</color>
+    <color name="text_secondary">#A8B2C6</color>
+    <color name="text_muted">#707A91</color>
 
     <color name="keep_emerald">#22C57E</color>
-    <color name="keep_emerald_soft">#2622C57E</color>
+    <color name="keep_emerald_soft">#2E22C57E</color>
     <color name="delete_coral">#FF4D5E</color>
-    <color name="delete_coral_soft">#26FF4D5E</color>
+    <color name="delete_coral_soft">#2EFF4D5E</color>
     <color name="accent_amber">#F5A623</color>
-    <color name="scrim_dark">#CC0B0D12</color>
+    <color name="accent_cyan">#38BDF8</color>
+    <color name="accent_violet">#A78BFA</color>
+    <color name="doc_word_blue">#60A5FA</color>
+    <color name="doc_slides_orange">#FB923C</color>
+    <color name="scrim_dark">#CC07090E</color>
 </resources>

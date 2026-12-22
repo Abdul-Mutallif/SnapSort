@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#131722" />
+    <gradient
+        android:angle="270"
+        android:startColor="#CC131A29"
+        android:centerColor="#C40B0F18"
+        android:endColor="#CF080B12" />
     <stroke
         android:width="1dp"
-        android:color="#2A3245" />
-    <corners android:radius="26dp" />
+        android:color="#30FFFFFF" />
+    <corners android:radius="@dimen/card_corner_radius" />
 </shape>

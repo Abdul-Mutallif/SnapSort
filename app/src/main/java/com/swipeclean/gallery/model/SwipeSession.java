@@ -1,6 +1,6 @@
 package com.swipeclean.gallery.model;
 
-import com.swipeclean.gallery.data.BlurDetector;
+import com.swipeclean.gallery.data.DocumentDetector;
 import com.swipeclean.gallery.data.DuplicateDetector;
 
 import java.util.ArrayDeque;
@@ -17,12 +17,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Pure state machine managing the swipe queue, sort modes (including Blurry First & Duplicates),
- * kept history, bin queue, compare photo tracking, and undo stack.
+ * Pure state machine managing the swipe queue across Images, Videos, and Documents workspaces,
+ * sort modes (Newest, Oldest, Largest, Blurry First, Duplicates, Longest, Short Clips, Old APKs),
+ * kept history, bin queue, compare target tracking, and undo stack.
  * Mapping: RIGHT -> DELETE (move to Bin), LEFT -> KEEP.
  */
 public final class SwipeSession {
     public static final int MAX_UNDO_HISTORY = 100;
+    public static final long SHORT_CLIP_MAX_MS = 6000L;
 
     public enum Decision {
         KEEP,
@@ -34,7 +36,19 @@ public final class SwipeSession {
         OLDEST,
         LARGEST,
         BLURRY_FIRST,
-        DUPLICATES
+        DUPLICATES,
+        LONGEST,
+        SHORT_CLIPS,
+        OLD_APKS
+    }
+
+    public enum DocTypeFilter {
+        ALL,
+        PDF,
+        OFFICE,
+        APK,
+        ARCHIVE,
+        TEXT
     }
 
     public static final class SwipeAction {
@@ -55,13 +69,48 @@ public final class SwipeSession {
     private final LinkedHashSet<Long> binIds = new LinkedHashSet<>();
     private final Map<Long, Float> blurScores = new HashMap<>();
     private final Map<Long, Long> dHashMap = new HashMap<>();
+    private final Map<Long, String> docHashes = new HashMap<>();
     private final Map<Long, String> duplicateBadges = new HashMap<>();
     private final Map<Long, PhotoItem> duplicateCompareTargets = new HashMap<>();
     private final ArrayDeque<SwipeAction> undoStack = new ArrayDeque<>();
 
+    private WorkspaceMode workspaceMode = WorkspaceMode.IMAGES;
+    private DocTypeFilter docTypeFilter = DocTypeFilter.ALL;
     private String activeBucketId = AlbumBucket.ALL_ID;
     private SortMode sortMode = SortMode.NEWEST;
     private PhotoItem comparePhoto;
+
+    public void setWorkspaceMode(WorkspaceMode mode) {
+        WorkspaceMode next = mode != null ? mode : WorkspaceMode.IMAGES;
+        if (next != workspaceMode) {
+            workspaceMode = next;
+            allPhotos.clear();
+            deck.clear();
+            binIds.clear();
+            keptIds.clear();
+            comparePhoto = null;
+            undoStack.clear();
+            duplicateBadges.clear();
+            duplicateCompareTargets.clear();
+        }
+    }
+
+    public WorkspaceMode getWorkspaceMode() {
+        return workspaceMode;
+    }
+
+    public void setDocTypeFilter(DocTypeFilter filter) {
+        DocTypeFilter next = filter != null ? filter : DocTypeFilter.ALL;
+        if (next != docTypeFilter) {
+            docTypeFilter = next;
+            undoStack.clear();
+            rebuildDeck();
+        }
+    }
+
+    public DocTypeFilter getDocTypeFilter() {
+        return docTypeFilter;
+    }
 
     public void loadState(
             List<PhotoItem> galleryPhotos,
@@ -104,13 +153,13 @@ public final class SwipeSession {
         }
     }
 
-    public void mergeImageMetrics(Map<Long, BlurDetector.ImageMetrics> metrics) {
+    public void mergeImageMetrics(Map<Long, com.swipeclean.gallery.data.BlurDetector.ImageMetrics> metrics) {
         if (metrics == null || metrics.isEmpty()) {
             return;
         }
-        for (Map.Entry<Long, BlurDetector.ImageMetrics> entry : metrics.entrySet()) {
+        for (Map.Entry<Long, com.swipeclean.gallery.data.BlurDetector.ImageMetrics> entry : metrics.entrySet()) {
             Long id = entry.getKey();
-            BlurDetector.ImageMetrics m = entry.getValue();
+            com.swipeclean.gallery.data.BlurDetector.ImageMetrics m = entry.getValue();
             if (id != null && m != null && m.sharpness >= 0f) {
                 blurScores.put(id, m.sharpness);
             }
@@ -137,6 +186,23 @@ public final class SwipeSession {
 
     public Map<Long, Long> snapshotDHashes() {
         return new HashMap<>(dHashMap);
+    }
+
+    public void setDocHashes(Map<Long, String> hashes) {
+        docHashes.clear();
+        if (hashes != null) {
+            docHashes.putAll(hashes);
+        }
+    }
+
+    public void mergeDocHashes(Map<Long, String> hashes) {
+        if (hashes != null && !hashes.isEmpty()) {
+            docHashes.putAll(hashes);
+        }
+    }
+
+    public Map<Long, String> snapshotDocHashes() {
+        return new HashMap<>(docHashes);
     }
 
     public List<PhotoItem> snapshotUnreviewedInActiveBucket() {
@@ -180,11 +246,31 @@ public final class SwipeSession {
     }
 
     public void setSortMode(SortMode mode) {
-        SortMode next = mode != null ? mode : SortMode.NEWEST;
-        if (next != sortMode) {
-            sortMode = next;
+        SortMode normalized = normalizeSortForWorkspace(mode, workspaceMode);
+        if (normalized != sortMode) {
+            sortMode = normalized;
             rebuildDeck();
         }
+    }
+
+    public static SortMode normalizeSortForWorkspace(SortMode mode, WorkspaceMode ws) {
+        SortMode m = mode != null ? mode : SortMode.NEWEST;
+        if (ws == WorkspaceMode.VIDEOS) {
+            if (m == SortMode.BLURRY_FIRST || m == SortMode.OLD_APKS) {
+                return SortMode.LARGEST;
+            }
+            return m;
+        }
+        if (ws == WorkspaceMode.DOCUMENTS) {
+            if (m == SortMode.BLURRY_FIRST || m == SortMode.LONGEST || m == SortMode.SHORT_CLIPS) {
+                return SortMode.LARGEST;
+            }
+            return m;
+        }
+        if (m == SortMode.LONGEST || m == SortMode.SHORT_CLIPS || m == SortMode.OLD_APKS) {
+            return SortMode.NEWEST;
+        }
+        return m;
     }
 
     public SortMode getSortMode() {
@@ -219,22 +305,14 @@ public final class SwipeSession {
         deck.clear();
         duplicateBadges.clear();
         duplicateCompareTargets.clear();
+        sortMode = normalizeSortForWorkspace(sortMode, workspaceMode);
 
         if (sortMode == SortMode.DUPLICATES) {
-            List<PhotoItem> unreviewed = new ArrayList<>();
-            List<PhotoItem> keptRefs = new ArrayList<>();
-            for (PhotoItem item : allPhotos) {
-                if (!matchesActiveBucket(item) || binIds.contains(item.id)) {
-                    continue;
-                }
-                if (keptIds.contains(item.id)) {
-                    keptRefs.add(item);
-                } else {
-                    unreviewed.add(item);
-                }
-            }
-            DuplicateDetector.DuplicateResult dupResult =
-                    DuplicateDetector.buildDuplicateDeck(unreviewed, keptRefs, dHashMap);
+            List<PhotoItem> unreviewed = snapshotUnreviewedInActiveBucket();
+            List<PhotoItem> keptRefs = snapshotKeptInActiveBucket();
+            DuplicateDetector.DuplicateResult dupResult = workspaceMode == WorkspaceMode.DOCUMENTS
+                    ? DocumentDetector.buildDocumentDuplicateDeck(unreviewed, keptRefs, docHashes)
+                    : DuplicateDetector.buildDuplicateDeck(unreviewed, keptRefs, dHashMap);
             deck.addAll(dupResult.orderedDuplicates);
             duplicateBadges.putAll(dupResult.badgeLabels);
             duplicateCompareTargets.putAll(dupResult.compareTargets);
@@ -283,6 +361,37 @@ public final class SwipeSession {
                     return Long.compare(b.dateAddedSeconds, a.dateAddedSeconds);
                 });
                 break;
+            case LONGEST:
+                items.sort((a, b) -> {
+                    int c = Long.compare(b.durationMs, a.durationMs);
+                    return c != 0 ? c : Long.compare(b.sizeBytes, a.sizeBytes);
+                });
+                break;
+            case SHORT_CLIPS:
+                items.sort((a, b) -> {
+                    boolean aShort = a.durationMs > 0L && a.durationMs <= SHORT_CLIP_MAX_MS;
+                    boolean bShort = b.durationMs > 0L && b.durationMs <= SHORT_CLIP_MAX_MS;
+                    if (aShort != bShort) {
+                        return aShort ? -1 : 1;
+                    }
+                    int c = Long.compare(a.durationMs, b.durationMs);
+                    return c != 0 ? c : Long.compare(b.dateAddedSeconds, a.dateAddedSeconds);
+                });
+                break;
+            case OLD_APKS:
+                items.sort((a, b) -> {
+                    boolean aApk = a.isApk();
+                    boolean bApk = b.isApk();
+                    if (aApk != bApk) {
+                        return aApk ? -1 : 1;
+                    }
+                    if (aApk) {
+                        int c = Long.compare(a.dateAddedSeconds, b.dateAddedSeconds);
+                        return c != 0 ? c : Long.compare(b.sizeBytes, a.sizeBytes);
+                    }
+                    return Long.compare(b.sizeBytes, a.sizeBytes);
+                });
+                break;
             case NEWEST:
             default:
                 break;
@@ -290,7 +399,7 @@ public final class SwipeSession {
     }
 
     public boolean needsBlurScan() {
-        return sortMode == SortMode.BLURRY_FIRST;
+        return workspaceMode == WorkspaceMode.IMAGES && sortMode == SortMode.BLURRY_FIRST;
     }
 
     public boolean needsDuplicateScan() {
@@ -313,7 +422,11 @@ public final class SwipeSession {
             if (!matchesActiveBucket(item) || binIds.contains(item.id)) {
                 continue;
             }
-            if (!dHashMap.containsKey(item.id)) {
+            if (workspaceMode == WorkspaceMode.DOCUMENTS) {
+                if (!docHashes.containsKey(item.id)) {
+                    missing.add(item);
+                }
+            } else if (!dHashMap.containsKey(item.id)) {
                 missing.add(item);
             }
         }
@@ -427,6 +540,7 @@ public final class SwipeSession {
         for (Long id : removed) {
             blurScores.remove(id);
             dHashMap.remove(id);
+            docHashes.remove(id);
             duplicateBadges.remove(id);
             duplicateCompareTargets.remove(id);
         }
@@ -503,6 +617,9 @@ public final class SwipeSession {
         Map<String, String> names = new HashMap<>();
 
         for (PhotoItem item : allPhotos) {
+            if (!matchesDocTypeFilter(item)) {
+                continue;
+            }
             boolean unreviewed = !binIds.contains(item.id) && !keptIds.contains(item.id);
             if (unreviewed) {
                 totalUnreviewed++;
@@ -522,9 +639,36 @@ public final class SwipeSession {
             pair[1]++;
         }
 
+        String allLabel = "All Photos";
+        if (workspaceMode == WorkspaceMode.VIDEOS) {
+            allLabel = "All Videos";
+        } else if (workspaceMode == WorkspaceMode.DOCUMENTS) {
+            switch (docTypeFilter) {
+                case PDF:
+                    allLabel = "All PDFs";
+                    break;
+                case OFFICE:
+                    allLabel = "Office Docs";
+                    break;
+                case APK:
+                    allLabel = "APKs";
+                    break;
+                case ARCHIVE:
+                    allLabel = "Archives";
+                    break;
+                case TEXT:
+                    allLabel = "Text Files";
+                    break;
+                case ALL:
+                default:
+                    allLabel = "All Documents";
+                    break;
+            }
+        }
+
         buckets.add(new AlbumBucket(
                 AlbumBucket.ALL_ID,
-                "All Photos",
+                allLabel,
                 totalUnreviewed,
                 allPhotos.size(),
                 totalUnreviewedBytes));
@@ -549,7 +693,37 @@ public final class SwipeSession {
     }
 
     private boolean matchesActiveBucket(PhotoItem item) {
-        return AlbumBucket.ALL_ID.equals(activeBucketId) || activeBucketId.equals(item.bucketId);
+        if (!AlbumBucket.ALL_ID.equals(activeBucketId) && !activeBucketId.equals(item.bucketId)) {
+            return false;
+        }
+        return matchesDocTypeFilter(item);
+    }
+
+    public boolean matchesDocTypeFilter(PhotoItem item) {
+        if (workspaceMode != WorkspaceMode.DOCUMENTS || docTypeFilter == DocTypeFilter.ALL) {
+            return true;
+        }
+        String ext = item.fileExtension();
+        switch (docTypeFilter) {
+            case PDF:
+                return item.isPdf();
+            case APK:
+                return item.isApk();
+            case ARCHIVE:
+                return "zip".equals(ext) || "rar".equals(ext) || "7z".equals(ext)
+                        || "tar".equals(ext) || "gz".equals(ext);
+            case OFFICE:
+                return "doc".equals(ext) || "docx".equals(ext)
+                        || "xls".equals(ext) || "xlsx".equals(ext)
+                        || "ppt".equals(ext) || "pptx".equals(ext)
+                        || "odt".equals(ext) || "ods".equals(ext)
+                        || "odp".equals(ext) || "epub".equals(ext);
+            case TEXT:
+                return item.isTextReadable();
+            case ALL:
+            default:
+                return true;
+        }
     }
 
     private void removeFromUndoStack(long photoId) {

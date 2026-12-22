@@ -5,10 +5,39 @@
     android:layout_height="match_parent"
     android:background="@color/bg_obsidian">
 
+    <!-- Subtle dark atmospheric tint behind workspace (kept restrained so pills stay sharp) -->
+    <View
+        android:id="@+id/ambient_glow_left"
+        android:layout_width="340dp"
+        android:layout_height="340dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="-120dp"
+        android:layout_marginBottom="-110dp"
+        android:alpha="0.40"
+        android:background="@drawable/bg_glow_emerald" />
+
+    <View
+        android:id="@+id/ambient_glow_right"
+        android:layout_width="340dp"
+        android:layout_height="340dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="-120dp"
+        android:layout_marginEnd="-120dp"
+        android:alpha="0.38"
+        android:background="@drawable/bg_glow_coral" />
+
+    <!-- Subtle adaptive backdrop color sampled from the active card -->
+    <View
+        android:id="@+id/ambient_adaptive_glow"
+        android:layout_width="420dp"
+        android:layout_height="420dp"
+        android:layout_gravity="center"
+        android:alpha="0" />
+
     <!-- Reactive left/right edge glows synchronized with card drag -->
     <View
         android:id="@+id/edge_glow_left"
-        android:layout_width="136dp"
+        android:layout_width="140dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:alpha="0"
@@ -16,7 +45,7 @@
 
     <View
         android:id="@+id/edge_glow_right"
-        android:layout_width="136dp"
+        android:layout_width="140dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:alpha="0"
@@ -30,11 +59,13 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <!-- Top sleek header bar -->
+        <!-- Sleek Liquid Glass top header bar (clean 2-pill layout, centered on tablets) -->
         <LinearLayout
             android:id="@+id/top_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:elevation="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="16dp"
@@ -45,17 +76,18 @@
             <LinearLayout
                 android:id="@+id/btn_album_picker"
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:layout_height="44dp"
                 android:background="@drawable/bg_pill_dark"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="10dp">
+                android:paddingStart="13dp"
+                android:paddingEnd="12dp">
 
                 <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginEnd="7dp"
+                    android:id="@+id/ic_workspace_header"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_marginEnd="8dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_folder"
                     android:tint="@color/keep_emerald" />
@@ -65,7 +97,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxWidth="165dp"
+                    android:maxWidth="@dimen/album_title_max_width"
                     android:maxLines="1"
                     android:text="@string/all_photos"
                     android:textColor="@color/text_primary"
@@ -97,20 +129,20 @@
             <LinearLayout
                 android:id="@+id/btn_open_bin"
                 android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:minWidth="86dp"
+                android:layout_height="44dp"
+                android:minWidth="88dp"
                 android:background="@drawable/bg_pill_bin"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp">
+                android:paddingStart="15dp"
+                android:paddingEnd="15dp">
 
                 <ImageView
                     android:layout_width="17dp"
                     android:layout_height="17dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_trash"
-                    android:tint="@color/delete_coral" />
+                    android:tint="#FF7A88" />
 
                 <TextView
                     android:id="@+id/txt_bin_badge"
@@ -118,13 +150,13 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:text="@string/bin_label"
-                    android:textColor="@color/delete_coral"
+                    android:textColor="#FF8593"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Limited photo access notice (Android 14+ partial access) -->
+        <!-- Limited photo/video access notice (Android 14+ partial access) -->
         <TextView
             android:id="@+id/txt_limited_access"
             android:layout_width="wrap_content"
@@ -141,7 +173,7 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
-        <!-- Background blur scan progress indicator -->
+        <!-- Background sharpness / duplicate scan progress indicator -->
         <TextView
             android:id="@+id/txt_blur_scan_status"
             android:layout_width="wrap_content"
@@ -158,7 +190,7 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <!-- Center deck stage -->
+        <!-- Center deck stage (responsively centered on phones, foldables, and tablets; NO heavy outer cards) -->
         <FrameLayout
             android:id="@+id/stage_container"
             android:layout_width="match_parent"
@@ -166,53 +198,70 @@
             android:layout_weight="1"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingStart="16dp"
+            android:paddingStart="@dimen/stage_horizontal_padding"
             android:paddingTop="4dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="@dimen/stage_horizontal_padding"
             android:paddingBottom="8dp">
 
             <com.swipeclean.gallery.ui.SwipeDeckView
                 android:id="@+id/swipe_deck"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layout_gravity="center"
                 android:clipChildren="false"
                 android:clipToPadding="false" />
 
-            <!-- Permission required view -->
+            <!-- Open Glass Permission View (no bulky outer card frame) -->
             <LinearLayout
                 android:id="@+id/view_permission"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/bg_card"
+                android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="28dp"
                 android:visibility="gone">
 
                 <FrameLayout
-                    android:layout_width="80dp"
-                    android:layout_height="80dp"
-                    android:background="@drawable/bg_icon_badge_emerald">
+                    android:layout_width="132dp"
+                    android:layout_height="132dp">
 
-                    <ImageView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                    <View
+                        android:layout_width="132dp"
+                        android:layout_height="132dp"
+                        android:background="@drawable/bg_glow_emerald" />
+
+                    <FrameLayout
+                        android:id="@+id/perm_icon_badge"
+                        android:layout_width="86dp"
+                        android:layout_height="86dp"
                         android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_photo_empty"
-                        android:tint="@color/keep_emerald" />
+                        android:background="@drawable/bg_icon_badge_emerald">
+
+                        <ImageView
+                            android:id="@+id/img_perm_icon"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_photo_empty"
+                            android:tint="@color/keep_emerald" />
+                    </FrameLayout>
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/txt_perm_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center"
                     android:text="@string/perm_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="22sp"
+                    android:textSize="23sp"
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/txt_perm_subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -225,12 +274,12 @@
                 <TextView
                     android:id="@+id/btn_grant_permission"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="26dp"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="28dp"
                     android:background="@drawable/bg_cta_primary"
                     android:gravity="center"
                     android:text="@string/perm_grant"
-                    android:textColor="#09130E"
+                    android:textColor="@android:color/white"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -245,38 +294,50 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Empty / All caught up view -->
+            <!-- Open Glass Empty View (no bulky outer card frame) -->
             <LinearLayout
                 android:id="@+id/view_empty"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@drawable/bg_card"
+                android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="28dp"
                 android:visibility="gone">
 
                 <FrameLayout
-                    android:layout_width="78dp"
-                    android:layout_height="78dp"
-                    android:background="@drawable/bg_icon_badge_emerald">
+                    android:layout_width="132dp"
+                    android:layout_height="132dp">
 
-                    <ImageView
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
+                    <View
+                        android:layout_width="132dp"
+                        android:layout_height="132dp"
+                        android:background="@drawable/bg_glow_emerald" />
+
+                    <FrameLayout
+                        android:id="@+id/empty_check_badge"
+                        android:layout_width="84dp"
+                        android:layout_height="84dp"
                         android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_keep"
-                        android:tint="@color/keep_emerald" />
+                        android:background="@drawable/bg_icon_badge_emerald">
+
+                        <ImageView
+                            android:id="@+id/img_empty_check"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/avd_check_draw" />
+                    </FrameLayout>
                 </FrameLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
+                    android:layout_marginTop="10dp"
                     android:text="@string/empty_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="22sp"
+                    android:textSize="23sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -291,10 +352,25 @@
                     android:textSize="14sp" />
 
                 <TextView
+                    android:id="@+id/txt_empty_recap_pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="14dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="6dp"
+                    android:textColor="@color/keep_emerald"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/btn_empty_open_bin"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="24dp"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="26dp"
                     android:background="@drawable/bg_cta_delete"
                     android:gravity="center"
                     android:text="@string/action_open_bin"
@@ -306,7 +382,7 @@
                 <TextView
                     android:id="@+id/btn_empty_review_again"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:layout_marginTop="12dp"
                     android:background="@drawable/bg_cta_secondary"
                     android:gravity="center"
@@ -335,7 +411,7 @@
                 android:visibility="gone" />
         </FrameLayout>
 
-        <!-- Steady slot below card: Hold-to-Compare pill or initial swipe direction hint -->
+        <!-- Steady slot below card: Hold-to-Compare / Sound pill / swipe direction hint -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="36dp"
@@ -377,46 +453,85 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/btn_compare_hold"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="34dp"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_pill_compare_btn"
                 android:gravity="center"
-                android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:visibility="gone">
+                android:orientation="horizontal">
 
-                <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_compare"
-                    android:tint="@color/keep_emerald" />
-
-                <TextView
+                <LinearLayout
+                    android:id="@+id/btn_compare_hold"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/compare_hold_label"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:layout_height="32dp"
+                    android:background="@drawable/bg_pill_compare_btn"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_compare"
+                        android:tint="@color/keep_emerald" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/compare_hold_label"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/btn_video_sound"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_pill_dark"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/ic_video_sound"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_volume_off"
+                        android:tint="@color/accent_cyan" />
+
+                    <TextView
+                        android:id="@+id/txt_video_sound"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="@string/video_sound_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Thumb action dock with subtle labels (clipChildren=false prevents scaled circle clipping) -->
+        <!-- Open floating Liquid Glass action orbs (no outer container border, zero circle clipping!) -->
         <LinearLayout
             android:id="@+id/bottom_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
             android:clipToPadding="false"
+            android:elevation="6dp"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingTop="10dp"
-            android:paddingBottom="14dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="16dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -428,19 +543,19 @@
 
                 <ImageButton
                     android:id="@+id/btn_action_keep"
-                    android:layout_width="62dp"
-                    android:layout_height="62dp"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
                     android:background="@drawable/bg_btn_keep"
                     android:contentDescription="@string/stamp_keep"
                     android:padding="17dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_keep"
-                    android:tint="@color/keep_emerald" />
+                    android:tint="#55F2B0" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:text="@string/action_keep_short"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
@@ -459,13 +574,13 @@
 
                 <ImageButton
                     android:id="@+id/btn_action_undo"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="50dp"
+                    android:layout_height="50dp"
                     android:layout_marginTop="7dp"
                     android:layout_marginBottom="7dp"
                     android:background="@drawable/bg_btn_undo"
                     android:contentDescription="@string/action_undo_short"
-                    android:padding="12dp"
+                    android:padding="13dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_restore"
                     android:tint="@color/text_primary" />
@@ -473,7 +588,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:text="@string/action_undo_short"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
@@ -489,19 +604,19 @@
 
                 <ImageButton
                     android:id="@+id/btn_action_delete"
-                    android:layout_width="62dp"
-                    android:layout_height="62dp"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
                     android:background="@drawable/bg_btn_delete"
                     android:contentDescription="@string/stamp_delete"
                     android:padding="17dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_trash"
-                    android:tint="@color/delete_coral" />
+                    android:tint="#FF7A88" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:text="@string/action_delete_short"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
@@ -511,7 +626,7 @@
 
     </LinearLayout>
 
-    <!-- Gentle ~1.7s eye-pleasing brand reveal overlay (blocks permission popup until finished) -->
+    <!-- Gentle ~1.7s eye-pleasing brand reveal overlay (Crafted by Abdul Mutallif) -->
     <FrameLayout
         android:id="@+id/brand_intro_overlay"
         android:layout_width="match_parent"
@@ -527,18 +642,18 @@
             android:layout_width="280dp"
             android:layout_height="280dp"
             android:layout_gravity="center"
+            android:background="@drawable/bg_glow_emerald"
             android:translationX="-56dp"
-            android:translationY="-40dp"
-            android:background="@drawable/bg_glow_emerald" />
+            android:translationY="-40dp" />
 
         <View
             android:id="@+id/intro_glow_coral"
             android:layout_width="260dp"
             android:layout_height="260dp"
             android:layout_gravity="center"
+            android:background="@drawable/bg_glow_coral"
             android:translationX="58dp"
-            android:translationY="36dp"
-            android:background="@drawable/bg_glow_coral" />
+            android:translationY="36dp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -577,7 +692,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:letterSpacing="0.08"
+                android:letterSpacing="0.06"
                 android:text="@string/developer_intro_by"
                 android:textColor="@color/text_secondary"
                 android:textSize="14sp"

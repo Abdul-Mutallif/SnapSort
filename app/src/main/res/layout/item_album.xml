@@ -54,6 +54,19 @@
             android:maxLines="1"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
+
+        <FrameLayout
+            android:id="@+id/album_heat_track"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginTop="6dp"
+            android:background="#1AFFFFFF">
+
+            <View
+                android:id="@+id/album_heat_fill"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
     </LinearLayout>
 
     <TextView

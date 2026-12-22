@@ -105,4 +105,26 @@ public class DuplicateDetectorTest {
         assertEquals(pLarge, res.compareTargets.get(pSmall.id));
         assertEquals(keptRef, res.compareTargets.get(pSimilarToKept.id));
     }
+
+    @Test
+    public void areSimilarRespectsVideoDurationProximityGuard() {
+        PhotoItem vidA = new PhotoItem(
+                100, "content://vid/100", "VID_1.mp4", "cam", "Camera",
+                1700000100L, 9000000L, 0, 1080, 1920,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 15000L, "video/mp4", 0, "");
+        PhotoItem vidSimilarDur = new PhotoItem(
+                101, "content://vid/101", "VID_2.mp4", "cam", "Camera",
+                1700000110L, 9200000L, 0, 1080, 1920,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 16200L, "video/mp4", 0, "");
+        PhotoItem vidDifferentDur = new PhotoItem(
+                102, "content://vid/102", "VID_3.mp4", "cam", "Camera",
+                1700000120L, 19200000L, 0, 1080, 1920,
+                com.swipeclean.gallery.model.WorkspaceMode.VIDEOS, 45000L, "video/mp4", 0, "");
+        PhotoItem photoSameHash = photo(103, "cam", 1700000100L, 500000L, 1080, 1920);
+
+        long h = 0x123456789ABCDEF0L;
+        assertTrue(DuplicateDetector.areSimilar(vidA, h, vidSimilarDur, h));
+        assertFalse(DuplicateDetector.areSimilar(vidA, h, vidDifferentDur, h));
+        assertFalse(DuplicateDetector.areSimilar(vidA, h, photoSameHash, h));
+    }
 }

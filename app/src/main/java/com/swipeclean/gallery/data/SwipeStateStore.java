@@ -5,8 +5,10 @@ import android.content.SharedPreferences;
 
 import com.swipeclean.gallery.model.AlbumBucket;
 import com.swipeclean.gallery.model.SwipeSession;
+import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.util.FormatUtils;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -15,71 +17,145 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Persists Bin queue (ordered), Kept IDs, active folder/sort mode,
- * cached blur scores, and cached 64-bit dHash fingerprints.
+ * Persists Bin queue, Kept IDs, active folder/sort mode, cached sharpness/dHash/SHA-256 maps,
+ * and SAF persisted document folder trees cleanly separated per WorkspaceMode.
  */
 public final class SwipeStateStore {
-    private static final String PREFS_NAME = "swipeclean_state_v1";
+    private static final String PREFS_IMAGES = "swipeclean_state_v1";
+    private static final String PREFS_VIDEOS = "swipeclean_state_videos_v1";
+    private static final String PREFS_DOCS = "swipeclean_state_docs_v1";
+
     private static final String BLUR_PREFS_NAME = "swipeclean_blur_cache_v1";
     private static final String LUMA_PREFS_NAME = "swipeclean_luma_cache_v1";
-    private static final String DHASH_PREFS_NAME = "swipeclean_dhash_cache_v1";
+    private static final String DHASH_PREFS_IMAGES = "swipeclean_dhash_cache_v1";
+    private static final String DHASH_PREFS_VIDEOS = "swipeclean_video_dhash_v1";
+    private static final String DOC_HASH_PREFS_NAME = "swipeclean_doc_hash_cache_v1";
+    private static final String DOC_TREES_PREFS_NAME = "swipeclean_doc_trees_v1";
 
     private static final String KEY_BIN_IDS = "bin_ids_csv";
     private static final String KEY_KEPT_IDS = "kept_ids_csv";
     private static final String KEY_ACTIVE_BUCKET = "active_bucket_id";
     private static final String KEY_SORT_MODE = "sort_mode";
+    private static final String KEY_DOC_TYPE_FILTER = "doc_type_filter";
     private static final String KEY_SWIPE_COUNT = "total_swipes";
+    private static final String KEY_DOC_TREE_URIS = "doc_tree_uris";
 
-    private final SharedPreferences prefs;
+    private final SharedPreferences imagePrefs;
+    private final SharedPreferences videoPrefs;
+    private final SharedPreferences docPrefs;
     private final SharedPreferences blurPrefs;
     private final SharedPreferences lumaPrefs;
-    private final SharedPreferences dHashPrefs;
+    private final SharedPreferences imageDHashPrefs;
+    private final SharedPreferences videoDHashPrefs;
+    private final SharedPreferences docHashPrefs;
+    private final SharedPreferences docTreePrefs;
 
     public SwipeStateStore(Context context) {
         Context app = context.getApplicationContext();
-        this.prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        this.imagePrefs = app.getSharedPreferences(PREFS_IMAGES, Context.MODE_PRIVATE);
+        this.videoPrefs = app.getSharedPreferences(PREFS_VIDEOS, Context.MODE_PRIVATE);
+        this.docPrefs = app.getSharedPreferences(PREFS_DOCS, Context.MODE_PRIVATE);
         this.blurPrefs = app.getSharedPreferences(BLUR_PREFS_NAME, Context.MODE_PRIVATE);
         this.lumaPrefs = app.getSharedPreferences(LUMA_PREFS_NAME, Context.MODE_PRIVATE);
-        this.dHashPrefs = app.getSharedPreferences(DHASH_PREFS_NAME, Context.MODE_PRIVATE);
+        this.imageDHashPrefs = app.getSharedPreferences(DHASH_PREFS_IMAGES, Context.MODE_PRIVATE);
+        this.videoDHashPrefs = app.getSharedPreferences(DHASH_PREFS_VIDEOS, Context.MODE_PRIVATE);
+        this.docHashPrefs = app.getSharedPreferences(DOC_HASH_PREFS_NAME, Context.MODE_PRIVATE);
+        this.docTreePrefs = app.getSharedPreferences(DOC_TREES_PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    private SharedPreferences statePrefs(WorkspaceMode mode) {
+        if (mode == WorkspaceMode.VIDEOS) return videoPrefs;
+        if (mode == WorkspaceMode.DOCUMENTS) return docPrefs;
+        return imagePrefs;
+    }
+
+    private SharedPreferences dHashPrefs(WorkspaceMode mode) {
+        return mode == WorkspaceMode.VIDEOS ? videoDHashPrefs : imageDHashPrefs;
     }
 
     public List<Long> getBinIds() {
-        return FormatUtils.parseIds(prefs.getString(KEY_BIN_IDS, ""));
+        return getBinIds(WorkspaceMode.IMAGES);
+    }
+
+    public List<Long> getBinIds(WorkspaceMode mode) {
+        return FormatUtils.parseIds(statePrefs(mode).getString(KEY_BIN_IDS, ""));
     }
 
     public Set<Long> getKeptIds() {
-        return new LinkedHashSet<>(FormatUtils.parseIds(prefs.getString(KEY_KEPT_IDS, "")));
+        return getKeptIds(WorkspaceMode.IMAGES);
+    }
+
+    public Set<Long> getKeptIds(WorkspaceMode mode) {
+        return new LinkedHashSet<>(FormatUtils.parseIds(statePrefs(mode).getString(KEY_KEPT_IDS, "")));
     }
 
     public void saveSessionState(Collection<Long> binIds, Collection<Long> keptIds) {
-        prefs.edit()
+        saveSessionState(WorkspaceMode.IMAGES, binIds, keptIds);
+    }
+
+    public void saveSessionState(WorkspaceMode mode, Collection<Long> binIds, Collection<Long> keptIds) {
+        statePrefs(mode).edit()
                 .putString(KEY_BIN_IDS, FormatUtils.serializeIds(binIds))
                 .putString(KEY_KEPT_IDS, FormatUtils.serializeIds(keptIds))
                 .apply();
     }
 
     public String getActiveBucketId() {
-        return prefs.getString(KEY_ACTIVE_BUCKET, AlbumBucket.ALL_ID);
+        return getActiveBucketId(WorkspaceMode.IMAGES);
+    }
+
+    public String getActiveBucketId(WorkspaceMode mode) {
+        return statePrefs(mode).getString(KEY_ACTIVE_BUCKET, AlbumBucket.ALL_ID);
     }
 
     public void setActiveBucketId(String bucketId) {
-        prefs.edit()
+        setActiveBucketId(WorkspaceMode.IMAGES, bucketId);
+    }
+
+    public void setActiveBucketId(WorkspaceMode mode, String bucketId) {
+        statePrefs(mode).edit()
                 .putString(KEY_ACTIVE_BUCKET, bucketId != null ? bucketId : AlbumBucket.ALL_ID)
                 .apply();
     }
 
     public SwipeSession.SortMode getSortMode() {
-        String raw = prefs.getString(KEY_SORT_MODE, SwipeSession.SortMode.NEWEST.name());
+        return getSortMode(WorkspaceMode.IMAGES);
+    }
+
+    public SwipeSession.SortMode getSortMode(WorkspaceMode mode) {
+        SwipeSession.SortMode fallback = mode == WorkspaceMode.IMAGES
+                ? SwipeSession.SortMode.NEWEST
+                : SwipeSession.SortMode.LARGEST;
+        String raw = statePrefs(mode).getString(KEY_SORT_MODE, fallback.name());
         try {
             return SwipeSession.SortMode.valueOf(raw);
         } catch (IllegalArgumentException ignored) {
-            return SwipeSession.SortMode.NEWEST;
+            return fallback;
         }
     }
 
     public void setSortMode(SwipeSession.SortMode mode) {
-        prefs.edit()
+        setSortMode(WorkspaceMode.IMAGES, mode);
+    }
+
+    public void setSortMode(WorkspaceMode workspace, SwipeSession.SortMode mode) {
+        statePrefs(workspace).edit()
                 .putString(KEY_SORT_MODE, (mode != null ? mode : SwipeSession.SortMode.NEWEST).name())
+                .apply();
+    }
+
+    public SwipeSession.DocTypeFilter getDocTypeFilter() {
+        String raw = docPrefs.getString(KEY_DOC_TYPE_FILTER, SwipeSession.DocTypeFilter.ALL.name());
+        try {
+            return SwipeSession.DocTypeFilter.valueOf(raw);
+        } catch (IllegalArgumentException ignored) {
+            return SwipeSession.DocTypeFilter.ALL;
+        }
+    }
+
+    public void setDocTypeFilter(SwipeSession.DocTypeFilter filter) {
+        docPrefs.edit()
+                .putString(KEY_DOC_TYPE_FILTER, (filter != null ? filter : SwipeSession.DocTypeFilter.ALL).name())
                 .apply();
     }
 
@@ -107,7 +183,11 @@ public final class SwipeStateStore {
     }
 
     public Map<Long, Long> loadDHashes() {
-        Map<String, ?> all = dHashPrefs.getAll();
+        return loadDHashes(WorkspaceMode.IMAGES);
+    }
+
+    public Map<Long, Long> loadDHashes(WorkspaceMode mode) {
+        Map<String, ?> all = dHashPrefs(mode).getAll();
         Map<Long, Long> out = new HashMap<>(all.size());
         for (Map.Entry<String, ?> entry : all.entrySet()) {
             try {
@@ -124,16 +204,75 @@ public final class SwipeStateStore {
     }
 
     public void saveDHashes(Map<Long, Long> hashes) {
+        saveDHashes(WorkspaceMode.IMAGES, hashes);
+    }
+
+    public void saveDHashes(WorkspaceMode mode, Map<Long, Long> hashes) {
         if (hashes == null || hashes.isEmpty()) {
             return;
         }
-        SharedPreferences.Editor editor = dHashPrefs.edit();
+        SharedPreferences.Editor editor = dHashPrefs(mode).edit();
         for (Map.Entry<Long, Long> entry : hashes.entrySet()) {
             if (entry.getKey() != null && entry.getValue() != null) {
                 editor.putLong(String.valueOf(entry.getKey()), entry.getValue());
             }
         }
         editor.apply();
+    }
+
+    public Map<Long, String> loadDocHashes() {
+        Map<String, ?> all = docHashPrefs.getAll();
+        Map<Long, String> out = new HashMap<>(all.size());
+        for (Map.Entry<String, ?> entry : all.entrySet()) {
+            try {
+                long id = Long.parseLong(entry.getKey());
+                if (entry.getValue() instanceof String) {
+                    out.put(id, (String) entry.getValue());
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    public void saveDocHashes(Map<Long, String> hashes) {
+        if (hashes == null || hashes.isEmpty()) {
+            return;
+        }
+        SharedPreferences.Editor editor = docHashPrefs.edit();
+        for (Map.Entry<Long, String> entry : hashes.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                editor.putString(String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
+        editor.apply();
+    }
+
+    public List<String> getDocTreeUris() {
+        Set<String> set = docTreePrefs.getStringSet(KEY_DOC_TREE_URIS, null);
+        if (set == null || set.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(set);
+    }
+
+    public void addDocTreeUri(String uriString) {
+        if (uriString == null || uriString.isEmpty()) {
+            return;
+        }
+        Set<String> next = new LinkedHashSet<>(getDocTreeUris());
+        next.add(uriString);
+        docTreePrefs.edit().putStringSet(KEY_DOC_TREE_URIS, next).apply();
+    }
+
+    public void removeDocTreeUri(String uriString) {
+        if (uriString == null || uriString.isEmpty()) {
+            return;
+        }
+        Set<String> next = new LinkedHashSet<>(getDocTreeUris());
+        if (next.remove(uriString)) {
+            docTreePrefs.edit().putStringSet(KEY_DOC_TREE_URIS, next).apply();
+        }
     }
 
     private static Map<Long, Float> loadFloatMap(SharedPreferences sp) {
@@ -154,13 +293,13 @@ public final class SwipeStateStore {
     }
 
     public int getTotalSwipes() {
-        return prefs.getInt(KEY_SWIPE_COUNT, 0);
+        return imagePrefs.getInt(KEY_SWIPE_COUNT, 0);
     }
 
     public void incrementTotalSwipes() {
-        int current = prefs.getInt(KEY_SWIPE_COUNT, 0);
+        int current = imagePrefs.getInt(KEY_SWIPE_COUNT, 0);
         if (current < 1000) {
-            prefs.edit().putInt(KEY_SWIPE_COUNT, current + 1).apply();
+            imagePrefs.edit().putInt(KEY_SWIPE_COUNT, current + 1).apply();
         }
     }
 }

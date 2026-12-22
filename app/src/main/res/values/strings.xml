@@ -2,7 +2,15 @@
 <resources>
     <string name="app_name">SnapSort</string>
 
+    <!-- Workspace Home Categories -->
+    <string name="workspace_photos">Photos</string>
+    <string name="workspace_videos">Videos</string>
+    <string name="workspace_documents">Documents</string>
+    <string name="workspace_section_label">WORKSPACE HOME</string>
+
     <string name="all_photos">All Photos</string>
+    <string name="all_videos">All Videos</string>
+    <string name="all_documents">All Documents</string>
     <string name="bin_label">Bin</string>
     <string name="stamp_keep">KEEP</string>
     <string name="stamp_delete">DELETE</string>
@@ -16,46 +24,98 @@
     <string name="compare_hold_label">Hold to compare</string>
     <string name="compare_overlay_label">PREVIOUS KEPT</string>
 
+    <!-- Permissions per Workspace -->
     <string name="perm_title">Access Your Photos</string>
     <string name="perm_subtitle">Swipe left to keep memories, swipe right to move unwanted photos to the Bin. Nothing is erased until you clear the Bin.</string>
     <string name="perm_grant">Allow Photo Access</string>
     <string name="perm_settings">Open App Settings</string>
-    <string name="limited_access_banner">Limited photo access · Tap to add more</string>
+    <string name="limited_access_banner">Limited media access · Tap to add more</string>
 
+    <string name="perm_videos_title">Access Your Videos</string>
+    <string name="perm_videos_subtitle">Clear large clips and accidental recordings in seconds. Videos preview smoothly inside the card and wait safely in the Bin first.</string>
+    <string name="perm_videos_grant">Allow Video Access</string>
+
+    <string name="perm_docs_title">Access All Documents</string>
+    <string name="perm_docs_subtitle">Allow device file access so SnapSort can scan Downloads, Documents, and WhatsApp Docs for unused PDFs, APKs, and ZIPs offline.</string>
+    <string name="perm_docs_grant">Allow Document Access</string>
+
+    <!-- Empty states -->
     <string name="empty_title">All caught up!</string>
-    <string name="empty_subtitle_bin">You have %1$d photos (%2$s) waiting in the Bin.</string>
-    <string name="empty_subtitle_clean">No unreviewed photos left in this folder.</string>
-    <string name="empty_subtitle_duplicates">No duplicate or burst photos found in this folder.</string>
+    <string name="empty_subtitle_bin">You have %1$d items (%2$s) waiting in the Bin.</string>
+    <string name="empty_subtitle_clean">No unreviewed items left in this folder.</string>
+    <string name="empty_subtitle_duplicates">No duplicate items found in this folder.</string>
+    <string name="empty_subtitle_docs_empty">No matching documents found in this folder.</string>
+    <string name="empty_recap_kept_and_bin">%1$d kept · %2$d in Bin</string>
+    <string name="empty_recap_kept_only">%1$d items kept safe</string>
     <string name="action_open_bin">Open Bin</string>
-    <string name="action_review_again">Review Kept Photos</string>
+    <string name="action_review_again">Review Kept Items</string>
 
+    <!-- Bin Screen -->
     <string name="bin_title">Bin</string>
-    <string name="bin_subtitle">%1$d photos · %2$s</string>
+    <string name="bin_videos_title">Video Bin</string>
+    <string name="bin_docs_title">Documents Bin</string>
+    <string name="bin_subtitle">%1$d items · %2$s</string>
     <string name="bin_empty_title">Bin is empty</string>
-    <string name="bin_empty_subtitle">Photos you swipe right will wait here so you can restore mistakes anytime.</string>
+    <string name="bin_empty_subtitle">Items you swipe right wait safely here so you can restore mistakes anytime.</string>
     <string name="bin_restore_all">Restore All</string>
     <string name="bin_empty_action">Delete from Phone (%1$d)</string>
-    <string name="bin_tap_hint">Tap a photo to restore · Hold to preview</string>
-    <string name="restored_toast">Restored to gallery</string>
-    <string name="restored_all_toast">Restored %1$d photos</string>
-    <string name="deleted_toast">Deleted %1$d photos from device</string>
-    <string name="delete_cancelled_toast">Cancelled — photos kept safely in Bin</string>
+    <string name="bin_tap_hint">Tap to restore · Hold to preview</string>
+    <string name="restored_toast">Restored to deck</string>
+    <string name="restored_all_toast">Restored %1$d items</string>
+    <string name="deleted_toast">Deleted %1$d items from device</string>
+    <string name="delete_cancelled_toast">Cancelled — items kept safely in Bin</string>
+    <string name="doc_delete_confirm_title">Delete %1$d %2$s permanently?</string>
+    <string name="doc_delete_confirm_message">Unlike gallery photos and videos, Android deletes documents (%1$s) directly without a system trash folder. This cannot be undone.</string>
+    <string name="media_delete_confirm_message">Permanently erase %1$d %2$s (%3$s) from your device? This action cannot be undone.</string>
+    <string name="doc_delete_confirm_positive">Delete Permanently</string>
 
+    <!-- Folders & Sort Sheet -->
     <string name="album_picker_title">Folders &amp; Sort</string>
     <string name="sort_section_label">ORDER</string>
     <string name="folders_section_label">FOLDERS</string>
+    <string name="doc_type_section_label">FILE TYPE</string>
+    <string name="doc_type_all">All</string>
+    <string name="doc_type_pdf">PDF</string>
+    <string name="doc_type_office">Docs &amp; Office</string>
+    <string name="doc_type_apk">APKs</string>
+    <string name="doc_type_archive">Archives</string>
+    <string name="doc_type_text">Text</string>
     <string name="sort_newest">Newest</string>
     <string name="sort_oldest">Oldest</string>
     <string name="sort_largest">Largest</string>
     <string name="sort_blurry">Blurry First</string>
     <string name="sort_duplicates">Duplicates</string>
+    <string name="sort_longest">Longest</string>
+    <string name="sort_short_clips">Short Clips</string>
+    <string name="sort_old_apks">Old APKs</string>
+
     <string name="blur_scanning_status">Scanning sharpness · %1$d / %2$d</string>
     <string name="dup_scanning_status">Scanning duplicates · %1$d / %2$d</string>
+    <string name="video_sound_on">Sound On</string>
+    <string name="video_sound_muted">Muted · Tap to unmute</string>
 
     <string name="reset_kept_for_album">Reset kept</string>
     <string name="preview_hint">Pinch to zoom · Tap anywhere to close</string>
+    <string name="preview_pdf_hint">PDF Page %1$d of %2$d · Tap to close</string>
+    <string name="preview_doc_open_external">Open in External App</string>
 
-    <string name="developer_credit">SnapSort · by Abdul Mutallif</string>
+    <string name="doc_locked_pdf_pill">PDF · LOCKED</string>
+    <string name="doc_locked_pdf_hint">Password-protected PDF · Tap card to open &amp; unlock</string>
+    <string name="doc_apk_badge">ANDROID APP</string>
+    <string name="doc_word_badge">WORD DOC</string>
+    <string name="doc_sheet_badge">SPREADSHEET</string>
+    <string name="doc_slides_badge">PRESENTATION</string>
+    <string name="doc_archive_badge">ARCHIVE</string>
+    <string name="doc_text_badge">TEXT / CODE</string>
+    <string name="doc_generic_badge">DOCUMENT</string>
+    <string name="doc_apk_default_hint">Android Installer Package · Tap to inspect</string>
+    <string name="doc_word_hint">Document File · Tap card to open</string>
+    <string name="doc_sheet_hint">Spreadsheet File · Tap card to open</string>
+    <string name="doc_slides_hint">Slides Presentation · Tap card to open</string>
+    <string name="doc_archive_hint">Compressed Archive Package</string>
+    <string name="doc_generic_hint">Tap card to inspect or open externally</string>
+
+    <string name="developer_credit">SnapSort · Crafted by Abdul Mutallif</string>
     <string name="developer_welcome_credit">Crafted by Abdul Mutallif</string>
-    <string name="developer_intro_by">by Abdul Mutallif</string>
+    <string name="developer_intro_by">Crafted by Abdul Mutallif</string>
 </resources>

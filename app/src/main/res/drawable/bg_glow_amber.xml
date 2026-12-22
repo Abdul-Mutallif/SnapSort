@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:endColor="#00F5A623"
+        android:centerColor="#12F5A623"
+        android:gradientRadius="180dp"
+        android:startColor="#26F5A623"
+        android:type="radial" />
+</shape>

@@ -33,6 +33,51 @@ public final class FormatUtils {
         return String.format(Locale.US, "%.2f GB", gb);
     }
 
+    public static String formatDurationMs(long durationMs) {
+        if (durationMs <= 0L) {
+            return "0:00";
+        }
+        long totalSec = Math.max(1L, Math.round(durationMs / 1000.0));
+        long hours = totalSec / 3600L;
+        long mins = (totalSec % 3600L) / 60L;
+        long secs = totalSec % 60L;
+        if (hours > 0L) {
+            return String.format(Locale.US, "%d:%02d:%02d", hours, mins, secs);
+        }
+        return String.format(Locale.US, "%d:%02d", mins, secs);
+    }
+
+    public static String formatResolutionTag(int width, int height) {
+        int shortEdge = Math.min(width, height);
+        int longEdge = Math.max(width, height);
+        if (longEdge >= 3800 || shortEdge >= 2100) {
+            return "4K";
+        }
+        if (longEdge >= 1900 || shortEdge >= 1060) {
+            return "1080p";
+        }
+        if (longEdge >= 1260 || shortEdge >= 700) {
+            return "720p";
+        }
+        if (shortEdge > 0) {
+            return shortEdge + "p";
+        }
+        return "";
+    }
+
+    public static long stableIdForKey(String key) {
+        if (key == null || key.isEmpty()) {
+            return 1L;
+        }
+        long hash = 0xcbf29ce484222325L;
+        for (int i = 0; i < key.length(); i++) {
+            hash ^= key.charAt(i);
+            hash *= 0x100000001b3L;
+        }
+        long positive = hash & 0x7FFFFFFFFFFFFFFFL;
+        return positive == 0L ? 1L : positive;
+    }
+
     public static String formatPhotoDate(long epochSeconds, long nowMillis) {
         if (epochSeconds <= 0) {
             return "";

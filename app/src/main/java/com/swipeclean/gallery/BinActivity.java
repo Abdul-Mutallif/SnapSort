@@ -1,13 +1,24 @@
 package com.swipeclean.gallery;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
+import android.app.Dialog;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,41 +33,52 @@ import com.swipeclean.gallery.data.MediaRepository;
 import com.swipeclean.gallery.data.PhotoBitmapLoader;
 import com.swipeclean.gallery.data.SwipeStateStore;
 import com.swipeclean.gallery.model.PhotoItem;
+import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.ui.BinAdapter;
+import com.swipeclean.gallery.ui.GlassEffectHelper;
 import com.swipeclean.gallery.util.FormatUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Displays all right-swiped photos safely queued in the Bin.
- * Extends edge-to-edge behind both status and navigation bars with zero black gaps.
+ * Displays all right-swiped Photos, Videos, or Documents safely queued in that workspace's Bin.
  */
 public final class BinActivity extends Activity implements BinAdapter.Listener {
+    public static final String EXTRA_WORKSPACE_MODE = "workspace_mode";
     private static final int REQ_BATCH_DELETE = 2001;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<PhotoItem> binItems = new ArrayList<>();
 
+    private WorkspaceMode workspaceMode = WorkspaceMode.IMAGES;
     private SwipeStateStore store;
     private BinAdapter adapter;
     private MediaRepository.BatchDeleteRunner deleteRunner;
+    private GridLayoutManager gridLayoutManager;
 
     private View binRoot;
+    private View binTopOverlay;
     private View binTopBar;
     private View binSummaryCard;
     private RecyclerView recyclerView;
     private View emptyView;
     private View bottomBar;
+    private TextView txtBinTitle;
     private TextView txtSubtitle;
     private TextView txtSummaryHeadline;
     private TextView btnRestoreAll;
     private TextView btnEmptyBin;
+
+    private int sysBarLeft = 0;
+    private int sysBarRight = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,12 +92,31 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         }
         setContentView(R.layout.activity_bin);
 
+        String wsExtra = getIntent().getStringExtra(EXTRA_WORKSPACE_MODE);
+        if (wsExtra != null) {
+            try {
+                workspaceMode = WorkspaceMode.valueOf(wsExtra);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+
         store = new SwipeStateStore(this);
         bindViews();
+        applyTitleForWorkspace();
         applyInsets();
         setupRecycler();
+        applyResponsiveDimensions();
         setupActions();
-        loadBinPhotos();
+        loadBinItems();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (gridLayoutManager != null) {
+            gridLayoutManager.setSpanCount(resolveSpanCount());
+        }
+        applyResponsiveDimensions();
     }
 
     @Override
@@ -86,15 +127,54 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
 
     private void bindViews() {
         binRoot = findViewById(R.id.bin_root);
+        binTopOverlay = findViewById(R.id.bin_top_overlay);
         binTopBar = findViewById(R.id.bin_top_bar);
         binSummaryCard = findViewById(R.id.bin_summary_card);
         recyclerView = findViewById(R.id.bin_recycler);
         emptyView = findViewById(R.id.bin_empty_view);
         bottomBar = findViewById(R.id.bin_bottom_bar);
+        txtBinTitle = findViewById(R.id.txt_bin_title);
         txtSubtitle = findViewById(R.id.txt_bin_subtitle);
         txtSummaryHeadline = findViewById(R.id.txt_bin_summary_headline);
         btnRestoreAll = findViewById(R.id.btn_restore_all);
         btnEmptyBin = findViewById(R.id.btn_empty_bin);
+        View btnBinBack = findViewById(R.id.btn_bin_back);
+        GlassEffectHelper.attachLiquidPress(btnBinBack);
+        GlassEffectHelper.attachLiquidPress(btnRestoreAll);
+        GlassEffectHelper.attachLiquidPress(btnEmptyBin);
+        GlassEffectHelper.applyDarkGloss(btnBinBack, 22f, Color.WHITE, true);
+        GlassEffectHelper.applyDarkGloss(btnRestoreAll, 22f, getColor(R.color.keep_emerald), true);
+        GlassEffectHelper.applyTintedDarkGloss(binSummaryCard, 22f, getColor(R.color.delete_coral), false);
+        GlassEffectHelper.applyGemCtaGloss(btnEmptyBin, 28f, getColor(R.color.delete_coral));
+        GlassEffectHelper.startAmbientFloat(findViewById(R.id.bin_glow_emerald), 12f, 10f, 6800L);
+        GlassEffectHelper.startAmbientFloat(findViewById(R.id.bin_glow_coral), -14f, -12f, 7800L);
+
+        View.OnLayoutChangeListener padUpdater = (v, l, t, r, b, ol, ot, or, ob) -> syncRecyclerOverlayPadding();
+        binTopOverlay.addOnLayoutChangeListener(padUpdater);
+        bottomBar.addOnLayoutChangeListener(padUpdater);
+    }
+
+    private void syncRecyclerOverlayPadding() {
+        int hPad = Math.round(9f * getResources().getDisplayMetrics().density);
+        int topPad = Math.max(hPad, binTopOverlay.getHeight());
+        int botPad = Math.max(hPad, bottomBar.getHeight());
+        if (recyclerView.getPaddingTop() != topPad || recyclerView.getPaddingBottom() != botPad) {
+            recyclerView.setPadding(
+                    hPad + sysBarLeft,
+                    topPad,
+                    hPad + sysBarRight,
+                    botPad);
+        }
+    }
+
+    private void applyTitleForWorkspace() {
+        if (workspaceMode == WorkspaceMode.VIDEOS) {
+            txtBinTitle.setText(R.string.bin_videos_title);
+        } else if (workspaceMode == WorkspaceMode.DOCUMENTS) {
+            txtBinTitle.setText(R.string.bin_docs_title);
+        } else {
+            txtBinTitle.setText(R.string.bin_title);
+        }
     }
 
     private void applyInsets() {
@@ -112,7 +192,8 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
 
         ViewCompat.setOnApplyWindowInsetsListener(binRoot, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            // Keep bin_root free of bottom padding so bottomBar's surface fills behind the nav bar cleanly
+            sysBarLeft = bars.left;
+            sysBarRight = bars.right;
             binTopBar.setPadding(
                     topBaseLeft + bars.left,
                     topBaseTop + bars.top,
@@ -128,16 +209,38 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
                     emptyView.getPaddingTop(),
                     emptyView.getPaddingRight(),
                     emptyBaseBottom + bars.bottom);
+            binTopOverlay.post(this::syncRecyclerOverlayPadding);
             return insets;
         });
     }
 
+    private int resolveSpanCount() {
+        int resSpan = getResources().getInteger(R.integer.bin_grid_columns);
+        int widthDp = getResources().getConfiguration().screenWidthDp;
+        if (widthDp >= 840) {
+            return Math.max(resSpan, 5);
+        }
+        if (widthDp >= 600) {
+            return Math.max(resSpan, 4);
+        }
+        return resSpan;
+    }
+
     private void setupRecycler() {
-        int spanCount = getResources().getConfiguration().screenWidthDp >= 600 ? 4 : 3;
+        int spanCount = resolveSpanCount();
         int thumbEdgePx = Math.max(280, getResources().getDisplayMetrics().widthPixels / spanCount);
         adapter = new BinAdapter(this, thumbEdgePx);
-        recyclerView.setLayoutManager(new GridLayoutManager(this, spanCount));
+        gridLayoutManager = new GridLayoutManager(this, spanCount);
+        recyclerView.setLayoutManager(gridLayoutManager);
         recyclerView.setAdapter(adapter);
+    }
+
+    private void applyResponsiveDimensions() {
+        int maxBinW = getResources().getDimensionPixelSize(R.dimen.bin_max_width);
+        int hMargin = Math.round(16f * getResources().getDisplayMetrics().density);
+        GlassEffectHelper.applyResponsiveMaxWidth(binSummaryCard, maxBinW, hMargin);
+        GlassEffectHelper.applyResponsiveMaxWidth(recyclerView, maxBinW, 0);
+        GlassEffectHelper.applyResponsiveMaxWidth(btnEmptyBin, maxBinW, hMargin);
     }
 
     private void setupActions() {
@@ -147,7 +250,7 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
             if (binItems.isEmpty()) return;
             int count = binItems.size();
             binItems.clear();
-            store.saveSessionState(new ArrayList<>(), store.getKeptIds());
+            store.saveSessionState(workspaceMode, new ArrayList<>(), store.getKeptIds(workspaceMode));
             adapter.submitList(binItems);
             updateUiState();
             Toast.makeText(this, getString(R.string.restored_all_toast, count), Toast.LENGTH_SHORT).show();
@@ -155,40 +258,13 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
 
         deleteRunner = new MediaRepository.BatchDeleteRunner(
                 this,
+                workspaceMode,
                 REQ_BATCH_DELETE,
                 new MediaRepository.BatchDeleteRunner.Callback() {
                     @Override
                     public void onCompleted(List<Long> deletedIds, boolean cancelled) {
                         btnEmptyBin.setEnabled(true);
-                        if (!deletedIds.isEmpty()) {
-                            java.util.Set<Long> deletedSet = new java.util.HashSet<>(deletedIds);
-                            List<Long> remainingBinIds = new ArrayList<>();
-                            for (Long id : store.getBinIds()) {
-                                if (!deletedSet.contains(id)) {
-                                    remainingBinIds.add(id);
-                                }
-                            }
-                            java.util.Set<Long> kept = store.getKeptIds();
-                            kept.removeAll(deletedSet);
-                            store.saveSessionState(remainingBinIds, kept);
-
-                            for (Long id : deletedIds) {
-                                PhotoBitmapLoader.getInstance().evictPhoto(id);
-                            }
-                            binItems.removeIf(item -> deletedSet.contains(item.id));
-                            adapter.submitList(binItems);
-                            updateUiState();
-
-                            Toast.makeText(
-                                    BinActivity.this,
-                                    getString(R.string.deleted_toast, deletedIds.size()),
-                                    Toast.LENGTH_SHORT).show();
-                        } else if (cancelled) {
-                            Toast.makeText(
-                                    BinActivity.this,
-                                    R.string.delete_cancelled_toast,
-                                    Toast.LENGTH_SHORT).show();
-                        }
+                        handleDeletedItems(deletedIds, cancelled);
                     }
 
                     @Override
@@ -200,19 +276,155 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
 
         btnEmptyBin.setOnClickListener(v -> {
             if (binItems.isEmpty()) return;
-            btnEmptyBin.setEnabled(false);
-            List<Long> ids = new ArrayList<>(binItems.size());
-            for (PhotoItem item : binItems) {
-                ids.add(item.id);
-            }
-            deleteRunner.start(ids);
+            confirmAndDeleteBinItems();
         });
     }
 
-    private void loadBinPhotos() {
+    private void confirmAndDeleteBinItems() {
+        int count = binItems.size();
+        if (count == 0) return;
+
+        long totalBytes = 0L;
+        for (PhotoItem item : binItems) {
+            totalBytes += item.sizeBytes;
+        }
+        String bytesStr = FormatUtils.formatBytes(totalBytes);
+        String noun = workspaceNoun(count);
+
+        Dialog dialog = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        View backdrop = LayoutInflater.from(this).inflate(R.layout.dialog_confirm_delete, null);
+        View card = backdrop.findViewById(R.id.confirm_card);
+        dialog.setContentView(backdrop);
+
+        float density = getResources().getDisplayMetrics().density;
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int maxCardW = Math.round(380f * density);
+        FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) card.getLayoutParams();
+        clp.width = Math.min(maxCardW, screenW - Math.round(48f * density));
+        clp.gravity = Gravity.CENTER;
+        card.setLayoutParams(clp);
+
+        Window w = dialog.getWindow();
+        if (w != null) {
+            WindowCompat.setDecorFitsSystemWindows(w, false);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setStatusBarColor(Color.TRANSPARENT);
+            w.setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                w.setNavigationBarContrastEnforced(false);
+                w.setStatusBarContrastEnforced(false);
+            }
+            w.setDimAmount(0.46f);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            GlassEffectHelper.enableWindowBlurIfSupported(w, 24);
+        }
+
+        TextView txtTitle = backdrop.findViewById(R.id.txt_confirm_title);
+        TextView txtMessage = backdrop.findViewById(R.id.txt_confirm_message);
+        TextView btnDelete = backdrop.findViewById(R.id.btn_confirm_delete);
+        TextView btnCancel = backdrop.findViewById(R.id.btn_confirm_cancel);
+
+        txtTitle.setText(getString(R.string.doc_delete_confirm_title, count, noun));
+        txtMessage.setText(workspaceMode == WorkspaceMode.DOCUMENTS
+                ? getString(R.string.doc_delete_confirm_message, bytesStr)
+                : getString(R.string.media_delete_confirm_message, count, noun, bytesStr));
+
+        GlassEffectHelper.attachLiquidPress(btnDelete);
+        GlassEffectHelper.attachLiquidPress(btnCancel);
+        GlassEffectHelper.applySheetGloss(card, 32f, false);
+        GlassEffectHelper.applyGemCtaGloss(btnDelete, 28f, getColor(R.color.delete_coral));
+        GlassEffectHelper.applyDarkGloss(btnCancel, 28f, Color.WHITE, true);
+
+        GlassEffectHelper.animateBackdropBlur(binRoot, true, 18f);
+        dialog.setOnDismissListener(d -> GlassEffectHelper.animateBackdropBlur(binRoot, false, 18f));
+        dialog.setOnCancelListener(d ->
+                Toast.makeText(this, R.string.delete_cancelled_toast, Toast.LENGTH_SHORT).show());
+
+        backdrop.setOnClickListener(v -> dialog.cancel());
+        btnCancel.setOnClickListener(v -> dialog.cancel());
+
+        btnDelete.setOnClickListener(v -> {
+            dialog.dismiss();
+            executePermanentDelete();
+        });
+
+        card.setScaleX(0.88f);
+        card.setScaleY(0.88f);
+        card.setAlpha(0f);
+        dialog.show();
+        card.animate()
+                .alpha(1f)
+                .setDuration(190L)
+                .setInterpolator(new DecelerateInterpolator(1.5f))
+                .start();
+        GlassEffectHelper.animateSpringScale(card, 1f, 0.72f, 440f);
+        card.postDelayed(() -> GlassEffectHelper.triggerGlossGleam(btnDelete), 180L);
+    }
+
+    private void executePermanentDelete() {
+        if (binItems.isEmpty()) return;
+        btnEmptyBin.setEnabled(false);
+
+        if (workspaceMode == WorkspaceMode.DOCUMENTS) {
+            final List<PhotoItem> copy = new ArrayList<>(binItems);
+            ioExecutor.execute(() -> {
+                List<Long> deletedIds = MediaRepository.deleteDocumentsBlocking(this, copy);
+                mainHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    btnEmptyBin.setEnabled(true);
+                    handleDeletedItems(deletedIds, false);
+                });
+            });
+            return;
+        }
+
+        List<Long> ids = new ArrayList<>(binItems.size());
+        for (PhotoItem item : binItems) {
+            ids.add(item.id);
+        }
+        deleteRunner.start(ids);
+    }
+
+    private void handleDeletedItems(List<Long> deletedIds, boolean cancelled) {
+        if (!deletedIds.isEmpty()) {
+            Set<Long> deletedSet = new HashSet<>(deletedIds);
+            List<Long> remainingBinIds = new ArrayList<>();
+            for (Long id : store.getBinIds(workspaceMode)) {
+                if (!deletedSet.contains(id)) {
+                    remainingBinIds.add(id);
+                }
+            }
+            Set<Long> kept = store.getKeptIds(workspaceMode);
+            kept.removeAll(deletedSet);
+            store.saveSessionState(workspaceMode, remainingBinIds, kept);
+
+            for (Long id : deletedIds) {
+                PhotoBitmapLoader.getInstance().evictItem(workspaceMode, id);
+            }
+            binItems.removeIf(item -> deletedSet.contains(item.id));
+            adapter.submitList(binItems);
+            updateUiState();
+
+            Toast.makeText(
+                    BinActivity.this,
+                    getString(R.string.deleted_toast, deletedIds.size()),
+                    Toast.LENGTH_SHORT).show();
+        } else if (cancelled) {
+            Toast.makeText(
+                    BinActivity.this,
+                    R.string.delete_cancelled_toast,
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void loadBinItems() {
         ioExecutor.execute(() -> {
-            List<Long> binIds = store.getBinIds();
-            List<PhotoItem> all = MediaRepository.loadAllPhotos(this);
+            List<Long> binIds = store.getBinIds(workspaceMode);
+            List<PhotoItem> all = MediaRepository.loadWorkspaceItems(
+                    this, workspaceMode, store.getDocTreeUris());
             Map<Long, PhotoItem> map = new HashMap<>(all.size());
             for (PhotoItem item : all) {
                 map.put(item.id, item);
@@ -234,13 +446,18 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
             }
 
             mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (validOrderedIds.size() != binIds.size()) {
-                    store.saveSessionState(validOrderedIds, store.getKeptIds());
+                    store.saveSessionState(workspaceMode, validOrderedIds, store.getKeptIds(workspaceMode));
                 }
                 binItems.clear();
                 binItems.addAll(resolvedNewestFirst);
                 adapter.submitList(binItems);
                 updateUiState();
+                GlassEffectHelper.staggerSpringIn(binSummaryCard, 0);
+                GlassEffectHelper.staggerSpringIn(recyclerView, 1);
+                GlassEffectHelper.staggerSpringIn(bottomBar, 2);
+                GlassEffectHelper.staggerSpringIn(emptyView, 0);
             });
         });
     }
@@ -248,11 +465,11 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
     @Override
     public void onRestoreClicked(PhotoItem photo, int position) {
         if (photo == null) return;
-        List<Long> updatedBin = store.getBinIds();
+        List<Long> updatedBin = store.getBinIds(workspaceMode);
         updatedBin.remove(photo.id);
-        java.util.Set<Long> kept = store.getKeptIds();
+        Set<Long> kept = store.getKeptIds(workspaceMode);
         kept.remove(photo.id);
-        store.saveSessionState(updatedBin, kept);
+        store.saveSessionState(workspaceMode, updatedBin, kept);
 
         binItems.remove(position);
         adapter.removeAt(position);
@@ -271,7 +488,20 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         intent.putExtra(PhotoPreviewActivity.EXTRA_PHOTO_ID, photo.id);
         intent.putExtra(PhotoPreviewActivity.EXTRA_PHOTO_ORIENTATION, photo.orientationDegrees);
         intent.putExtra(PhotoPreviewActivity.EXTRA_PHOTO_META, meta);
-        startActivity(intent);
+        intent.putExtra(PhotoPreviewActivity.EXTRA_MEDIA_TYPE, photo.mediaType.name());
+        intent.putExtra(PhotoPreviewActivity.EXTRA_CONTENT_URI, photo.contentUri);
+        intent.putExtra(PhotoPreviewActivity.EXTRA_MIME_TYPE, photo.mimeType);
+        intent.putExtra(PhotoPreviewActivity.EXTRA_DISPLAY_NAME, photo.displayName);
+        int idx = binItems.indexOf(photo);
+        View anchor = idx >= 0 && gridLayoutManager != null ? gridLayoutManager.findViewByPosition(idx) : null;
+        if (anchor == null) anchor = recyclerView;
+        if (anchor != null && anchor.getWidth() > 0 && anchor.getHeight() > 0) {
+            ActivityOptions opts = ActivityOptions.makeScaleUpAnimation(
+                    anchor, 0, 0, anchor.getWidth(), anchor.getHeight());
+            startActivity(intent, opts.toBundle());
+        } else {
+            startActivity(intent);
+        }
     }
 
     @Override
@@ -300,8 +530,19 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         } else {
             String bytes = FormatUtils.formatBytes(totalBytes);
             txtSubtitle.setText(getString(R.string.bin_subtitle, count, bytes));
-            txtSummaryHeadline.setText(count + (count == 1 ? " photo" : " photos") + " · " + bytes + " ready to free");
+            String noun = workspaceNoun(count);
+            txtSummaryHeadline.setText(count + " " + noun + " · " + bytes + " ready to free");
             btnEmptyBin.setText(getString(R.string.bin_empty_action, count) + " · " + bytes);
         }
+    }
+
+    private String workspaceNoun(int count) {
+        if (workspaceMode == WorkspaceMode.VIDEOS) {
+            return count == 1 ? "video" : "videos";
+        }
+        if (workspaceMode == WorkspaceMode.DOCUMENTS) {
+            return count == 1 ? "document" : "documents";
+        }
+        return count == 1 ? "photo" : "photos";
     }
 }

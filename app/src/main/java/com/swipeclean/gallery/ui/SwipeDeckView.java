@@ -65,6 +65,7 @@ public final class SwipeDeckView extends FrameLayout {
 
     private Listener listener;
     private ClutterTagLookup clutterTagLookup;
+    private boolean videoMuted = true;
 
     private VelocityTracker velocityTracker;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
@@ -83,6 +84,7 @@ public final class SwipeDeckView extends FrameLayout {
     private SpringAnimation springX;
     private SpringAnimation springY;
     private SpringAnimation springRot;
+    private SpringAnimation springRotY;
 
     public SwipeDeckView(Context context) {
         this(context, null);
@@ -199,9 +201,38 @@ public final class SwipeDeckView extends FrameLayout {
         }
     }
 
+    public void setVideoMuted(boolean muted) {
+        this.videoMuted = muted;
+        if (!activeCards.isEmpty()) {
+            activeCards.get(0).setVideoMuted(muted);
+        }
+    }
+
+    public void pauseTopVideo() {
+        for (PhotoCardView card : activeCards) {
+            card.stopInlineVideo();
+        }
+    }
+
+    public void resumeTopVideo() {
+        syncTopVideoPlayback();
+    }
+
+    private void syncTopVideoPlayback() {
+        for (int i = 0; i < activeCards.size(); i++) {
+            PhotoCardView card = activeCards.get(i);
+            if (i == 0 && card.getBoundPhoto() != null && card.getBoundPhoto().isVideo()) {
+                card.startInlineVideo(videoMuted);
+            } else {
+                card.stopInlineVideo();
+            }
+        }
+    }
+
     public void setCards(List<PhotoItem> upcoming) {
         cancelTopSprings();
         for (PhotoCardView card : activeCards) {
+            card.stopInlineVideo();
             stackLayer.removeView(card);
             card.resetAll();
             pool.push(card);
@@ -221,6 +252,7 @@ public final class SwipeDeckView extends FrameLayout {
         }
         layoutStackCards(0f);
         notifyDragProgress(0f);
+        syncTopVideoPlayback();
     }
 
     public void animateUndoIn(PhotoItem restoredPhoto, SwipeSession.Decision fromDecision) {
@@ -235,6 +267,7 @@ public final class SwipeDeckView extends FrameLayout {
 
         while (activeCards.size() > MAX_VISIBLE_CARDS) {
             PhotoCardView tail = activeCards.remove(activeCards.size() - 1);
+            tail.stopInlineVideo();
             stackLayer.removeView(tail);
             tail.resetAll();
             pool.push(tail);
@@ -246,8 +279,10 @@ public final class SwipeDeckView extends FrameLayout {
         float startRot = (fromDecision == SwipeSession.Decision.DELETE ? 14f : -14f);
         newTop.setTranslationX(startX);
         newTop.setRotation(startRot);
+        newTop.setRotationY(fromDecision == SwipeSession.Decision.DELETE ? 6f : -6f);
         newTop.applySwipeProgress(fromDecision == SwipeSession.Decision.DELETE ? 0.9f : -0.9f);
         springCardHome(newTop);
+        syncTopVideoPlayback();
     }
 
     public void swipeTop(SwipeSession.Decision decision) {
@@ -359,10 +394,12 @@ public final class SwipeDeckView extends FrameLayout {
                 float threshold = getCommitThresholdPx();
                 float signedRatio = dx / threshold;
                 float rotation = Math.max(-16f, Math.min(16f, (dx / width) * 14f));
+                float rotationY = Math.max(-6.5f, Math.min(6.5f, (dx / width) * 7f));
 
                 top.setTranslationX(dx);
                 top.setTranslationY(dy * 0.25f);
                 top.setRotation(rotation);
+                top.setRotationY(rotationY);
                 top.applySwipeProgress(signedRatio);
                 updateBehindCardsProgress(Math.min(1f, Math.abs(signedRatio)));
                 notifyDragProgress(signedRatio);
@@ -485,6 +522,11 @@ public final class SwipeDeckView extends FrameLayout {
         if (swipedPhoto == null) {
             return;
         }
+        if (!crossedThresholdHaptic) {
+            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        }
+        crossedThresholdHaptic = false;
+        card.stopInlineVideo();
         cancelTopSprings();
         activeCards.remove(card);
 
@@ -492,6 +534,7 @@ public final class SwipeDeckView extends FrameLayout {
         flyingLayer.addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         layoutStackCards(0f);
+        syncTopVideoPlayback();
         notifyDragProgress(0f);
 
         float width = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
@@ -549,10 +592,14 @@ public final class SwipeDeckView extends FrameLayout {
         SpringForce forceRot = new SpringForce(0f)
                 .setStiffness(SpringForce.STIFFNESS_MEDIUM)
                 .setDampingRatio(0.75f);
+        SpringForce forceRotY = new SpringForce(0f)
+                .setStiffness(SpringForce.STIFFNESS_MEDIUM)
+                .setDampingRatio(0.75f);
 
         springX = new SpringAnimation(card, DynamicAnimation.TRANSLATION_X).setSpring(forceX);
         springY = new SpringAnimation(card, DynamicAnimation.TRANSLATION_Y).setSpring(forceY);
         springRot = new SpringAnimation(card, DynamicAnimation.ROTATION).setSpring(forceRot);
+        springRotY = new SpringAnimation(card, DynamicAnimation.ROTATION_Y).setSpring(forceRotY);
 
         float threshold = getCommitThresholdPx();
         springX.addUpdateListener((animation, value, velocity) -> {
@@ -572,12 +619,14 @@ public final class SwipeDeckView extends FrameLayout {
         springX.start();
         springY.start();
         springRot.start();
+        springRotY.start();
     }
 
     private void cancelTopSprings() {
         if (springX != null) springX.cancel();
         if (springY != null) springY.cancel();
         if (springRot != null) springRot.cancel();
+        if (springRotY != null) springRotY.cancel();
     }
 
     private void notifyDragProgress(float signedRatio) {
@@ -596,8 +645,10 @@ public final class SwipeDeckView extends FrameLayout {
                 card.setTranslationX(0f);
                 card.setTranslationY(0f);
                 card.setRotation(0f);
+                card.setRotationY(0f);
                 card.setAlpha(1f);
             } else {
+                card.setRotationY(0f);
                 applyDepthTransform(card, i, topDragProgress);
             }
             stackLayer.addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -647,6 +698,8 @@ public final class SwipeDeckView extends FrameLayout {
             recycled.resetAll();
             return recycled;
         }
-        return new PhotoCardView(getContext());
+        PhotoCardView created = new PhotoCardView(getContext());
+        created.setCameraDistance(created.getResources().getDisplayMetrics().density * 9000f);
+        return created;
     }
 }

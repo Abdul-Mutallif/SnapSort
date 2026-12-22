@@ -33,4 +33,20 @@ public class FormatUtilsTest {
         assertTrue(FormatUtils.parseIds(null).isEmpty());
         assertEquals(Collections.singletonList(12L), FormatUtils.parseIds("bad, 12 , ,xyz"));
     }
+
+    @Test
+    public void durationResolutionAndStableIdHelpersWork() {
+        assertEquals("0:00", FormatUtils.formatDurationMs(0));
+        assertEquals("0:42", FormatUtils.formatDurationMs(42100L));
+        assertEquals("1:05:09", FormatUtils.formatDurationMs((3600 + 5 * 60 + 9) * 1000L));
+
+        assertEquals("4K", FormatUtils.formatResolutionTag(3840, 2160));
+        assertEquals("1080p", FormatUtils.formatResolutionTag(1080, 1920));
+        assertEquals("720p", FormatUtils.formatResolutionTag(1280, 720));
+
+        long a = FormatUtils.stableIdForKey("content://tree/Download/doc1.pdf");
+        long b = FormatUtils.stableIdForKey("content://tree/Download/doc2.pdf");
+        assertTrue(a > 0L && b > 0L && a != b);
+        assertEquals(a, FormatUtils.stableIdForKey("content://tree/Download/doc1.pdf"));
+    }
 }
