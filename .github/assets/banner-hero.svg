@@ -126,7 +126,7 @@
       </g>
 
       <text x="86" y="34" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#F5F7FC" letter-spacing="-0.6">SnapSort</text>
-      <rect x="86" y="44" width="176" height="22" rx="11" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
+      <rect x="86" y="44" width="186" height="22" rx="11" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
       <circle cx="99" cy="55" r="4" fill="#22C57E"/>
       <text x="110" y="59" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#B7F4D8" letter-spacing="0.8">v1.2.0 · LIQUID GLASS</text>
     </g>
@@ -144,19 +144,19 @@
       <circle cx="18" cy="19" r="5" fill="#22C57E"/>
       <text x="31" y="24" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#E8FFF3">100% Offline</text>
 
-      <rect x="156" y="0" width="174" height="38" rx="19" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
+      <rect x="156" y="0" width="192" height="38" rx="19" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
       <circle cx="174" cy="19" r="5" fill="#38BDF8"/>
       <text x="187" y="24" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#E0F4FF">Photos · Videos · Docs</text>
 
-      <rect x="342" y="0" width="148" height="38" rx="19" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
-      <circle cx="360" cy="19" r="5" fill="#FF4D5E"/>
-      <text x="373" y="24" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFE6E9">Safe Bin + Undo</text>
+      <rect x="360" y="0" width="154" height="38" rx="19" fill="url(#glassSurface)" stroke="url(#glassBorder)" stroke-width="1"/>
+      <circle cx="378" cy="19" r="5" fill="#FF4D5E"/>
+      <text x="391" y="24" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFE6E9">Safe Bin + Undo</text>
     </g>
 
     <!-- Attribution Footer Pill -->
     <g transform="translate(64 438)">
-      <rect x="0" y="0" width="246" height="36" rx="18" fill="#111726" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
-      <text x="20" y="23" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#9AA6BD">Open Source · <tspan fill="#F5F7FC" font-weight="700">Crafted by Abdul Mutallif</tspan></text>
+      <rect x="0" y="0" width="308" height="38" rx="19" fill="#111726" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+      <text x="154" y="24" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#9AA6BD">Open Source · <tspan fill="#F5F7FC" font-weight="700">Crafted by Abdul Mutallif</tspan></text>
     </g>
 
     <!-- RIGHT SHOWCASE TRIO (3 PHONE DECKS) -->
@@ -293,7 +293,8 @@
       <path d="M58 401.5 L63.5 407 L74.5 395.5" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       <!-- Undo Button -->
       <circle cx="124" cy="401" r="15" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1"/>
-      <path d="M128 399 C125 396 120 397 119 401 C118 405 122 408 127 407 M120 397 L118 402 L123 402" fill="none" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M120 398 H126.5 A 4 4 0 1 1 124 405.5 H119.5" fill="none" stroke="#E2E8F0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="122,395 118.5,398 122,401" fill="none" stroke="#E2E8F0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       <!-- Delete Button -->
       <circle cx="182" cy="401" r="20" fill="url(#delGrad)"/>
       <path d="M175 396 H189 M179 396 V393.5 H185 V396 M177 396 L178 408 H186 L187 396" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

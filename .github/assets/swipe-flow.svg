@@ -41,8 +41,8 @@
     <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Files stay untouched in storage.</text>
     <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Clears from deck &amp; updates</text>
     <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#D1FAE5">Hold-to-Compare reference.</text>
-    <rect x="24" y="156" width="124" height="20" rx="10" fill="#07090E" fill-opacity="0.45"/>
-    <text x="86" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#4ADE80">100% Non-Destructive</text>
+    <rect x="24" y="156" width="156" height="22" rx="11" fill="#07090E" fill-opacity="0.45"/>
+    <text x="102" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#4ADE80">100% Non-Destructive</text>
   </g>
 
   <!-- Arrow 1 <- Center -->
@@ -58,8 +58,8 @@
     <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Photos: 1×–4× pinch zoom</text>
     <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Videos: smooth inline preview</text>
     <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#CBD5E1">• Docs: PDF page-1 &amp; file info</text>
-    <rect x="24" y="156" width="136" height="20" rx="10" fill="#07090E" fill-opacity="0.55"/>
-    <text x="92" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#7DD3FC">Spring Snap + Instant Undo</text>
+    <rect x="24" y="156" width="174" height="22" rx="11" fill="#07090E" fill-opacity="0.55"/>
+    <text x="111" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#7DD3FC">Spring Snap + Instant Undo</text>
   </g>
 
   <!-- Arrow 2 Center -> Bin -->
@@ -75,8 +75,8 @@
     <text x="24" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">Queued in workspace Bin.</text>
     <text x="24" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">Zero storage is deleted yet —</text>
     <text x="24" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#FFE4E6">100-step Undo or tap Restore.</text>
-    <rect x="24" y="156" width="132" height="20" rx="10" fill="#07090E" fill-opacity="0.45"/>
-    <text x="90" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#FDA4AF">No Accidental Losses</text>
+    <rect x="24" y="156" width="154" height="22" rx="11" fill="#07090E" fill-opacity="0.45"/>
+    <text x="101" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#FDA4AF">No Accidental Losses</text>
   </g>
 
   <!-- Arrow 3 Bin -> Confirm -->
@@ -92,7 +92,7 @@
     <text x="22" y="102" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Tap Restore or Restore All</text>
     <text x="22" y="123" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Explicit Delete Permanently</text>
     <text x="22" y="144" font-family="system-ui, sans-serif" font-size="13.5" font-weight="500" fill="#E9D5FF">• Android OS batch prompt</text>
-    <rect x="22" y="156" width="146" height="20" rx="10" fill="#07090E" fill-opacity="0.50"/>
-    <text x="95" y="170" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#DDD6FE">Scoped Storage Compliant</text>
+    <rect x="22" y="156" width="174" height="22" rx="11" fill="#07090E" fill-opacity="0.50"/>
+    <text x="109" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#DDD6FE">Scoped Storage Compliant</text>
   </g>
 </svg>
