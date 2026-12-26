@@ -5,13 +5,14 @@
 <br/><br/>
 
 [![Latest Release](https://img.shields.io/github/v/release/Abdul-Mutallif/SnapSort?style=for-the-badge&color=22C57E&labelColor=0D121D)](https://github.com/Abdul-Mutallif/SnapSort/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Abdul-Mutallif/SnapSort/total?style=for-the-badge&color=38BDF8&label=Downloads&labelColor=0D121D)](https://github.com/Abdul-Mutallif/SnapSort/releases)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/Abdul-Mutallif/SnapSort/android.yml?style=for-the-badge&label=CI%20Build&labelColor=0D121D)](https://github.com/Abdul-Mutallif/SnapSort/actions/workflows/android.yml)
 [![Offline First](https://img.shields.io/badge/Network-100%25_Offline-22C57E?style=for-the-badge&labelColor=0D121D)](#security)
 [![Android](https://img.shields.io/badge/Android-8.0_–_16%2B-38BDF8?style=for-the-badge&logo=android&logoColor=white&labelColor=0D121D)](#download)
-[![APK Size](https://img.shields.io/badge/APK-~261_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
+[![APK Size](https://img.shields.io/badge/APK-~268_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
 [![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=0D121D)](LICENSE)
 
-[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Report Bug**](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) · [**Build From Source**](#build)
+[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Changelog**](CHANGELOG.md) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Report Bug**](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) · [**Build From Source**](#build)
 
 </div>
 
@@ -119,7 +120,7 @@ SnapSort collects **zero crash telemetry** automatically. If something goes wron
 ## 🛡️ Privacy & Zero-Telemetry Architecture
 
 <div align="center">
-  <img src=".github/assets/privacy-shield.svg" alt="SnapSort Privacy Metrics: 0 Bytes Sent, ~261 KB APK, 3 AndroidX Libraries, API 26+" width="100%" />
+  <img src=".github/assets/privacy-shield.svg" alt="SnapSort Privacy Metrics: 0 Bytes Sent, ~268 KB APK, 3 AndroidX Libraries, API 26+" width="100%" />
 </div>
 
 <br/>
@@ -127,7 +128,7 @@ SnapSort collects **zero crash telemetry** automatically. If something goes wron
 | Guarantee | Details |
 | :--- | :--- |
 | **Zero `INTERNET` Permission** | `AndroidManifest.xml` declares neither `INTERNET` nor `ACCESS_NETWORK_STATE`. Android blocks all network traffic at the OS level. |
-| **Minimal Dependencies (~261 KB)** | Built strictly with Java + 3 lightweight AndroidX artifacts (`core`, `dynamicanimation`, `recyclerview`) — zero ad SDKs, telemetry, or Kotlin stdlib bloat. |
+| **Minimal Dependencies (~268 KB)** | Built strictly with Java + 3 lightweight AndroidX artifacts (`core`, `dynamicanimation`, `recyclerview`) — zero ad SDKs, telemetry, or Kotlin stdlib bloat. |
 | **Scoped On-Demand Permissions** | **Photos** requests `READ_MEDIA_IMAGES` (+ Android 14+ partial access `READ_MEDIA_VISUAL_USER_SELECTED`); **Videos** requests `READ_MEDIA_VIDEO`; **Documents** requests `MANAGE_EXTERNAL_STORAGE` only if you open Documents Home on Android 11+ (with optional extra SAF folders via `+`). |
 | **Privacy Lock & Input Hardening** | Optional top-bar `FLAG_SECURE` toggle hides screenshots & Recent Apps thumbnails; `SafeSecurityHelper` strips Unicode Bidi/control chars from filenames, rejects path traversal, restricts `FileProvider` strictly to bounded `shared_preview` cache copies, and disables cloud/device backups (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`). |
 

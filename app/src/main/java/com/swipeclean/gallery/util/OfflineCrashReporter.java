@@ -86,8 +86,8 @@ public final class OfflineCrashReporter {
 
     @SuppressWarnings("deprecation")
     private static AppVersion readAppVersion(Context context) {
-        String versionName = "1.3.0";
-        long versionCode = 5L;
+        String versionName = "1.3.1";
+        long versionCode = 6L;
         if (context != null) {
             try {
                 PackageInfo info = context.getPackageManager()
