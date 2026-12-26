@@ -19,7 +19,7 @@
      - Android 13 (API 33): `READ_MEDIA_VIDEO`.
      - Android 8–12 (API 26–32): `READ_EXTERNAL_STORAGE`.
    - **Documents Home:**
-     - Android 11+ (API 30+): `MANAGE_EXTERNAL_STORAGE` (`All files access`) requested only when opening Documents Home so offline scanners can discover PDFs, Office files, APKs, Archives, and Text files across Downloads, Documents, Telegram, and WhatsApp Docs (plus optional SAF folders).
+     - Android 11+ (API 30+): `MANAGE_EXTERNAL_STORAGE` (`All files access`) requested only when opening Documents Home so offline scanners can discover PDFs, Office files, and APKs across Downloads, Documents, Telegram, and WhatsApp Docs (plus optional SAF folders).
      - Android 8–10 (API 26–29): `READ_EXTERNAL_STORAGE` (and `WRITE_EXTERNAL_STORAGE` capped at `maxSdkVersion="29"`).
    - No location, contacts, camera, microphone, or background services are used.
 
@@ -27,8 +27,9 @@
    - Swiping right stages Photos, Videos, or Documents inside that workspace's in-app **Bin** without modifying or erasing files on storage.
    - Tapping **Delete from Phone** inside any Bin first presents an explicit confirmation prompt (**Delete Permanently** warning dialog), and on Android 11+ Photos & Videos additionally invoke `MediaStore.createDeleteRequest` for OS-level confirmation.
 
-4. **Local State & Build Hardening**
-   - `android:allowBackup="false"` prevents ADB or cloud backups from extracting app preferences (`SharedPreferences` storing reviewed IDs, Bin lists, and local blur/hash caches).
+4. **Local State, Crash Sanitization & Build Hardening**
+   - `android:allowBackup="false"` (alongside `backup_rules.xml` & `data_extraction_rules.xml`) prevents ADB or cloud backups from extracting app preferences.
+   - `OfflineCrashReporter` persists only the latest crash stack trace locally (`swipeclean_crash_report_v1`) with regex + Bidi sanitization stripping any file paths, filenames, or media URIs, and opens GitHub Issues only when the user explicitly taps to launch their system browser.
    - `dependenciesInfo { includeInApk = false; includeInBundle = false }` strips Google's encrypted dependency block for clean, reproducible APKs.
    - All internal activities (`BinActivity`, `PhotoPreviewActivity`) and the `FileProvider` are marked `android:exported="false"`.
 

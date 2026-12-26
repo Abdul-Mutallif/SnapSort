@@ -1,0 +1,16 @@
+name: Feature or UI Suggestion
+description: Suggest an offline cleanup improvement or UI refinement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remember SnapSort stays **100% offline** (zero `INTERNET` permission, zero ads/trackers, tiny APK). Suggestions that fit this philosophy are welcome!
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Describe your idea
+      placeholder: What would make sorting Photos, Videos, or Documents faster or clearer?
+    validations:
+      required: true

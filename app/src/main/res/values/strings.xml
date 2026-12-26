@@ -134,6 +134,17 @@
     <string name="details_share_title">Share file</string>
     <string name="details_share_unavailable">Cannot share this file safely</string>
 
+    <!-- Offline Feedback & Crash Diagnostics -->
+    <string name="feedback_pill_label">Report Bug</string>
+    <string name="feedback_title">Feedback &amp; Diagnostics</string>
+    <string name="feedback_subtitle">100% offline. Copy diagnostics below to paste into GitHub Issues.</string>
+    <string name="crash_title">SnapSort hit an unexpected error</string>
+    <string name="crash_subtitle">Your files are safe. Copy this anonymous stack trace to help fix it on GitHub.</string>
+    <string name="feedback_action_copy">Copy Log</string>
+    <string name="feedback_action_report">Copy &amp; Report</string>
+    <string name="feedback_copied_toast">Diagnostics copied — paste into GitHub Issue</string>
+    <string name="feedback_no_browser_toast">No browser found — visit github.com/Abdul-Mutallif/SnapSort/issues</string>
+
     <string name="developer_credit">SnapSort · Crafted by Abdul Mutallif</string>
     <string name="developer_welcome_credit">Crafted by Abdul Mutallif</string>
     <string name="developer_intro_by">Crafted by Abdul Mutallif</string>

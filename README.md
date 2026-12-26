@@ -11,7 +11,7 @@
 [![APK Size](https://img.shields.io/badge/APK-~261_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
 [![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=0D121D)](LICENSE)
 
-[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Build From Source**](#build)
+[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Report Bug**](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) · [**Build From Source**](#build)
 
 </div>
 
@@ -102,6 +102,15 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
 | **Tap Sound Pill** *(Videos)* | Toggle **Muted** / **Sound On** right on the card |
 | **Tap `Undo`** | Restores your last decision onto the top of the deck (up to 100 steps) |
 | **Tap `Bin` Item** | In Bin screen: **Tap** to restore back to deck · **Long-press** to preview full screen |
+
+---
+
+## 💬 Offline Bug Reports & Feedback
+
+SnapSort collects **zero crash telemetry** automatically. If something goes wrong:
+
+1. **Automatic Local Crash Saver:** If an unexpected error occurs, SnapSort saves the anonymized stack trace + Android/device info locally (automatically redacting all file paths and media URIs) and offers a **Copy & Report** sheet on next launch.
+2. **Manual Diagnostics Anytime:** Open **Folders & Sort → Report Bug** to copy clean device/app diagnostics and jump straight to [GitHub Issue Templates](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) in your phone's browser.
 
 ---
 

@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a crash, visual glitch, or workspace problem in SnapSort
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **SnapSort**! Please do not attach private photos, videos, or personal documents unless necessary.
+  - type: input
+    id: app_version
+    attributes:
+      label: SnapSort Version
+      description: Found on the GitHub Release or Android App Info screen
+      placeholder: "e.g. v1.3.0"
+    validations:
+      required: true
+  - type: input
+    id: device_info
+    attributes:
+      label: Device & Android Version
+      placeholder: "e.g. Pixel 7 / Android 15 (or Samsung A54 / One UI 6)"
+    validations:
+      required: true
+  - type: dropdown
+    id: workspace
+    attributes:
+      label: Which Workspace?
+      options:
+        - Photos Home
+        - Videos Home
+        - Documents Home
+        - Bin Screen
+        - Folders & Sort Sheet
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened & steps to reproduce
+      description: Describe what you tapped or swiped and what went wrong.
+      placeholder: |
+        1. Opened Documents Home -> PDF
+        2. Swiped right / tapped ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: In-App Offline Diagnostics / Crash Log (Optional)
+      description: In SnapSort, open Folders & Sort -> Report Bug (or tap Copy Diagnostics after a crash) and paste here. No personal filenames or paths are included.
+      render: text

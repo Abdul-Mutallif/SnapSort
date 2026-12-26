@@ -48,10 +48,12 @@ import com.swipeclean.gallery.model.SwipeSession;
 import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.ui.AlbumPickerDialog;
 import com.swipeclean.gallery.ui.DocStyleHelper;
+import com.swipeclean.gallery.ui.FeedbackDialog;
 import com.swipeclean.gallery.ui.GlassEffectHelper;
 import com.swipeclean.gallery.ui.ItemDetailsDialog;
 import com.swipeclean.gallery.ui.SwipeDeckView;
 import com.swipeclean.gallery.util.FormatUtils;
+import com.swipeclean.gallery.util.OfflineCrashReporter;
 import com.swipeclean.gallery.util.SafeSecurityHelper;
 
 import java.util.Collections;
@@ -147,6 +149,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private boolean introDismissed = false;
     private AlbumPickerDialog.Controller activeAlbumDialog;
     private ItemDetailsDialog.Handle activeDetailsDialog;
+    private FeedbackDialog.Handle activeFeedbackDialog;
     private boolean sheetSelectionChanged = false;
 
     @Override
@@ -171,6 +174,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             }
         }
 
+        OfflineCrashReporter.install(this);
         store = new SwipeStateStore(this);
         SafeSecurityHelper.cleanupTempCacheFiles(this);
         SafeSecurityHelper.applyPrivacyFlag(this, store.isPrivacyScreenEnabled());
@@ -196,6 +200,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
         if (hasWorkspaceAccess(workspaceMode)) {
             loadWorkspaceAsync();
+            if (savedInstanceState != null) {
+                mainHandler.post(this::maybeShowCrashRecoveryDialog);
+            }
         } else if (savedInstanceState != null) {
             showPermissionState();
         }
@@ -220,8 +227,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             updateLimitedAccessBanner();
             if (!isLoadingWorkspace && session.getRemainingCount() == 0 && session.getBinCount() == 0) {
                 loadWorkspaceAsync();
-            } else if ((activeAlbumDialog == null || !activeAlbumDialog.isShowing())
-                    && (activeDetailsDialog == null || !activeDetailsDialog.isShowing())) {
+            } else if (!isAnyModalDialogShowing()) {
                 deckView.resumeTopVideo();
             }
         } else if (!introActive) {
@@ -245,6 +251,10 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         if (activeDetailsDialog != null) {
             activeDetailsDialog.dismissImmediate();
             activeDetailsDialog = null;
+        }
+        if (activeFeedbackDialog != null) {
+            activeFeedbackDialog.dismissImmediate();
+            activeFeedbackDialog = null;
         }
         if (adaptiveColorAnimator != null) {
             adaptiveColorAnimator.cancel();
@@ -475,6 +485,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                             requestWorkspaceAccess();
                         } else {
                             updateLimitedAccessBanner();
+                            maybeShowCrashRecoveryDialog();
                         }
                     }
                 })
@@ -575,6 +586,11 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                         }
 
                         @Override
+                        public void onFeedbackRequested() {
+                            openFeedbackDialog(false);
+                        }
+
+                        @Override
                         public void onSheetDismissed() {
                             activeAlbumDialog = null;
                             if (!hasWorkspaceAccess(workspaceMode)) {
@@ -582,7 +598,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                                 requestWorkspaceAccess();
                                 return;
                             }
-                            deckView.resumeTopVideo();
+                            if (!isAnyModalDialogShowing()) {
+                                deckView.resumeTopVideo();
+                            }
                             if (sheetSelectionChanged && !isLoadingWorkspace) {
                                 playDeckRevealAnimation();
                             }
@@ -927,7 +945,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
     @Override
     public void onCardSwipeUp(PhotoItem photo) {
-        if (photo == null || (activeDetailsDialog != null && activeDetailsDialog.isShowing())) {
+        if (photo == null || isAnyModalDialogShowing()) {
             return;
         }
         deckView.pauseTopVideo();
@@ -941,7 +959,44 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                 () -> onCardTapped(photo),
                 () -> {
                     activeDetailsDialog = null;
-                    if (activeAlbumDialog == null || !activeAlbumDialog.isShowing()) {
+                    if (!isAnyModalDialogShowing()) {
+                        deckView.resumeTopVideo();
+                    }
+                });
+    }
+
+    private boolean isAnyModalDialogShowing() {
+        return (activeAlbumDialog != null && activeAlbumDialog.isShowing())
+                || (activeDetailsDialog != null && activeDetailsDialog.isShowing())
+                || (activeFeedbackDialog != null && activeFeedbackDialog.isShowing());
+    }
+
+    private void maybeShowCrashRecoveryDialog() {
+        if (isFinishing() || isDestroyed() || introActive) {
+            return;
+        }
+        if (OfflineCrashReporter.hasPendingCrashReport(this) && !isAnyModalDialogShowing()) {
+            openFeedbackDialog(true);
+        }
+    }
+
+    private void openFeedbackDialog(boolean crashRecovery) {
+        if (activeFeedbackDialog != null && activeFeedbackDialog.isShowing()) {
+            return;
+        }
+        deckView.pauseTopVideo();
+        String report = crashRecovery
+                ? OfflineCrashReporter.getPendingCrashReport(this)
+                : OfflineCrashReporter.buildHealthyDiagnostics(this, resolveActiveTitle(session.getActiveBucketId()));
+        activeFeedbackDialog = FeedbackDialog.show(
+                this,
+                crashRecovery,
+                workspaceMode,
+                report,
+                store.isPrivacyScreenEnabled(),
+                () -> {
+                    activeFeedbackDialog = null;
+                    if (!isAnyModalDialogShowing()) {
                         deckView.resumeTopVideo();
                     }
                 });
@@ -1230,8 +1285,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private void refreshDeckAndUi() {
         List<PhotoItem> initial = session.peekUpcoming(PREFETCH_LOOKAHEAD);
         deckView.setCards(initial);
-        if ((activeAlbumDialog != null && activeAlbumDialog.isShowing())
-                || (activeDetailsDialog != null && activeDetailsDialog.isShowing())) {
+        if (isAnyModalDialogShowing()) {
             deckView.pauseTopVideo();
         }
         PhotoBitmapLoader.getInstance().prefetch(this, initial, deckView.getDecodeMaxEdgePx());

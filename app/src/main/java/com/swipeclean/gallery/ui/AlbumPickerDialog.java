@@ -54,6 +54,7 @@ public final class AlbumPickerDialog {
         void onSortModeSelected(SwipeSession.SortMode sortMode);
         void onResetKeptRequested();
         void onRequestPermissionRequested();
+        void onFeedbackRequested();
         void onSheetDismissed();
     }
 
@@ -72,6 +73,7 @@ public final class AlbumPickerDialog {
         private final View headerBadge;
         private final ImageView headerIcon;
         private final TextView resetBtn;
+        private final TextView feedbackBtn;
 
         private final View segBar;
         private final View thumb;
@@ -132,6 +134,7 @@ public final class AlbumPickerDialog {
             this.headerBadge = sheetRoot.findViewById(R.id.sheet_header_badge);
             this.headerIcon = sheetRoot.findViewById(R.id.sheet_header_icon);
             this.resetBtn = sheetRoot.findViewById(R.id.btn_reset_kept);
+            this.feedbackBtn = sheetRoot.findViewById(R.id.btn_sheet_feedback);
 
             this.segBar = sheetRoot.findViewById(R.id.workspace_segmented_bar);
             this.thumb = sheetRoot.findViewById(R.id.segment_thumb);
@@ -274,6 +277,16 @@ public final class AlbumPickerDialog {
                     listener.onResetKeptRequested();
                 }
             });
+            if (feedbackBtn != null) {
+                GlassEffectHelper.attachMorphingPress(feedbackBtn, 10f, 8f);
+                feedbackBtn.setOnClickListener(v -> {
+                    if (dismissing) return;
+                    dismissAnimated();
+                    if (listener != null) {
+                        listener.onFeedbackRequested();
+                    }
+                });
+            }
 
             GlassEffectHelper.applyDarkGloss(segBar, 12f, Color.WHITE, false);
             GlassEffectHelper.attachLiquidPress(tabPhotos);
@@ -422,6 +435,9 @@ public final class AlbumPickerDialog {
                 headerIcon.setColorFilter(activeAccent);
             }
             GlassEffectHelper.applyTonalChip(resetBtn, false, activeAccent);
+            if (feedbackBtn != null) {
+                GlassEffectHelper.applyTonalChip(feedbackBtn, false, activeAccent);
+            }
         }
 
         private void renderWorkspaceTabs(boolean animateThumb) {
