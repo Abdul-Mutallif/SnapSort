@@ -87,6 +87,33 @@ public class SwipeSessionTest {
     }
 
     @Test
+    public void activeBucketProgressTracksReviewedAndTotalAcrossSorts() {
+        SwipeSession session = new SwipeSession();
+        PhotoItem p1 = photo(1, "cam", "Camera", 100L, 1000);
+        PhotoItem p2 = photo(2, "cam", "Camera", 200L, 2000);
+        PhotoItem p3 = photo(3, "ss", "Screenshots", 300L, 3000);
+        session.loadState(Arrays.asList(p3, p2, p1), Collections.emptyList(), Collections.emptySet());
+
+        assertEquals(3, session.getActiveBucketTotalCount());
+        assertEquals(0, session.getActiveBucketReviewedCount());
+
+        session.swipeCurrent(SwipeSession.Decision.KEEP);
+        assertEquals(3, session.getActiveBucketTotalCount());
+        assertEquals(1, session.getActiveBucketReviewedCount());
+
+        session.setActiveBucket("cam");
+        assertEquals(2, session.getActiveBucketTotalCount());
+        assertEquals(0, session.getActiveBucketReviewedCount());
+
+        session.swipeCurrent(SwipeSession.Decision.DELETE);
+        assertEquals(1, session.getActiveBucketReviewedCount());
+
+        session.setSortMode(SwipeSession.SortMode.OLDEST);
+        assertEquals(2, session.getActiveBucketTotalCount());
+        assertEquals(1, session.getActiveBucketReviewedCount());
+    }
+
+    @Test
     public void albumFilterAndResetKeptPreservesBin() {
         SwipeSession session = new SwipeSession();
         PhotoItem c1 = photo(1, "cam", "Camera", 1700000001L, 500);

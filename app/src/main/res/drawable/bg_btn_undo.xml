@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#2EFFFFFF">
+    android:color="#1EFFFFFF">
     <item android:id="@android:id/mask">
         <shape android:shape="oval">
             <solid android:color="#FFFFFFFF" />
@@ -12,24 +12,24 @@
                 <shape android:shape="oval">
                     <gradient
                         android:angle="270"
-                        android:startColor="#D11E263A"
-                        android:centerColor="#C7131928"
-                        android:endColor="#D10E121E" />
+                        android:startColor="#D613161E"
+                        android:centerColor="#CE0B0E14"
+                        android:endColor="#D607090D" />
                     <stroke
-                        android:width="1dp"
-                        android:color="#47FFFFFF" />
+                        android:width="0.9dp"
+                        android:color="#30FFFFFF" />
                 </shape>
             </item>
             <item>
                 <shape android:shape="oval">
                     <gradient
                         android:angle="270"
-                        android:startColor="#C2171E2E"
-                        android:centerColor="#B80F1420"
-                        android:endColor="#C20B0E17" />
+                        android:startColor="#C40B0D13"
+                        android:centerColor="#BA07090D"
+                        android:endColor="#C4040508" />
                     <stroke
-                        android:width="1dp"
-                        android:color="#2EFFFFFF" />
+                        android:width="0.9dp"
+                        android:color="#1FFFFFFF" />
                 </shape>
             </item>
         </selector>

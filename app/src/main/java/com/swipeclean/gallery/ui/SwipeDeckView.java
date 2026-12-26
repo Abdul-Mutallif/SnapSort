@@ -34,6 +34,7 @@ public final class SwipeDeckView extends FrameLayout {
     public interface Listener {
         void onCardSwiped(PhotoItem photo, SwipeSession.Decision decision);
         void onCardTapped(PhotoItem photo);
+        void onCardSwipeUp(PhotoItem photo);
         void onDragProgress(float signedRatio);
     }
 
@@ -71,10 +72,13 @@ public final class SwipeDeckView extends FrameLayout {
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private float downX;
     private float downY;
+    private float lastDragDx;
+    private float lastDragDy;
     private float lastPanX;
     private float lastPanY;
     private boolean isDragging;
     private boolean crossedThresholdHaptic;
+    private boolean crossedUpHaptic;
 
     private boolean isPinchInCurrentGesture;
     private float lastFocusX;
@@ -328,12 +332,15 @@ public final class SwipeDeckView extends FrameLayout {
                 activePointerId = event.getPointerId(0);
                 downX = event.getX();
                 downY = event.getY();
+                lastDragDx = 0f;
+                lastDragDy = 0f;
                 lastPanX = downX;
                 lastPanY = downY;
                 isDragging = false;
                 isPinchInCurrentGesture = false;
                 hasLastFocus = false;
                 crossedThresholdHaptic = false;
+                crossedUpHaptic = false;
                 return true;
             }
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -378,6 +385,8 @@ public final class SwipeDeckView extends FrameLayout {
 
                 float dx = curX - downX;
                 float dy = curY - downY;
+                lastDragDx = dx;
+                lastDragDy = dy;
 
                 if (!isDragging) {
                     if (Math.hypot(dx, dy) > touchSlop) {
@@ -391,7 +400,32 @@ public final class SwipeDeckView extends FrameLayout {
                 }
 
                 float width = Math.max(1f, getWidth());
+                float density = getResources().getDisplayMetrics().density;
                 float threshold = getCommitThresholdPx();
+                float upThreshold = 72f * density;
+                boolean upwardInspect = dy < 0f
+                        && -dy > Math.abs(dx) * 1.45f
+                        && Math.abs(dx) < threshold * 0.45f;
+
+                if (upwardInspect) {
+                    top.setTranslationX(dx * 0.25f);
+                    top.setTranslationY(dy * 0.45f);
+                    top.setRotation(0f);
+                    top.setRotationY(0f);
+                    top.applySwipeProgress(0f);
+                    updateBehindCardsProgress(0f);
+                    notifyDragProgress(0f);
+                    if (!crossedUpHaptic && -dy >= upThreshold) {
+                        crossedUpHaptic = true;
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    } else if (crossedUpHaptic && -dy < upThreshold * 0.8f) {
+                        crossedUpHaptic = false;
+                    }
+                    crossedThresholdHaptic = false;
+                    return true;
+                }
+
+                crossedUpHaptic = false;
                 float signedRatio = dx / threshold;
                 float rotation = Math.max(-16f, Math.min(16f, (dx / width) * 14f));
                 float rotationY = Math.max(-6.5f, Math.min(6.5f, (dx / width) * 7f));
@@ -419,8 +453,8 @@ public final class SwipeDeckView extends FrameLayout {
                 if (pointerId == activePointerId) {
                     int newIndex = pointerIndex == 0 ? 1 : 0;
                     if (newIndex < event.getPointerCount()) {
-                        downX = event.getX(newIndex) - top.getTranslationX();
-                        downY = event.getY(newIndex) - (top.getTranslationY() / 0.25f);
+                        downX = event.getX(newIndex) - lastDragDx;
+                        downY = event.getY(newIndex) - lastDragDy;
                         lastPanX = event.getX(newIndex);
                         lastPanY = event.getY(newIndex);
                         activePointerId = event.getPointerId(newIndex);
@@ -435,10 +469,13 @@ public final class SwipeDeckView extends FrameLayout {
                     getParent().requestDisallowInterceptTouchEvent(false);
                 }
                 float vx = 0f;
+                float vy = 0f;
                 if (velocityTracker != null) {
                     velocityTracker.computeCurrentVelocity(1000);
                     vx = activePointerId != MotionEvent.INVALID_POINTER_ID
                             ? velocityTracker.getXVelocity(activePointerId) : 0f;
+                    vy = activePointerId != MotionEvent.INVALID_POINTER_ID
+                            ? velocityTracker.getYVelocity(activePointerId) : 0f;
                     velocityTracker.recycle();
                     velocityTracker = null;
                 }
@@ -448,31 +485,48 @@ public final class SwipeDeckView extends FrameLayout {
                     isPinchInCurrentGesture = false;
                     hasLastFocus = false;
                     isDragging = false;
+                    crossedUpHaptic = false;
                     top.animateZoomReset();
                     return true;
                 }
 
                 if (top.getZoomScale() > 1.04f) {
                     isDragging = false;
+                    crossedUpHaptic = false;
                     return true;
                 }
 
                 if (!isDragging) {
+                    crossedUpHaptic = false;
                     return true;
                 }
 
-                float dx = top.getTranslationX();
+                float dx = lastDragDx;
+                float dy = lastDragDy;
+                float density = getResources().getDisplayMetrics().density;
                 float threshold = getCommitThresholdPx();
-                float minFlickDist = 24f * getResources().getDisplayMetrics().density;
+                float minFlickDist = 24f * density;
+                float upThreshold = 72f * density;
+                boolean upTriggered = (-dy >= upThreshold || (vy < -minFlingVelocityPx && -dy > 28f * density))
+                        && -dy > Math.abs(dx) * 1.35f
+                        && Math.abs(dx) < threshold * 0.45f;
 
                 if (action == MotionEvent.ACTION_UP && (dx >= threshold || (vx > minFlingVelocityPx && dx > minFlickDist))) {
                     commitTopCard(top, SwipeSession.Decision.DELETE, vx);
                 } else if (action == MotionEvent.ACTION_UP && (dx <= -threshold || (vx < -minFlingVelocityPx && dx < -minFlickDist))) {
                     commitTopCard(top, SwipeSession.Decision.KEEP, vx);
+                } else if (action == MotionEvent.ACTION_UP && upTriggered) {
+                    PhotoItem inspected = top.getBoundPhoto();
+                    springCardHome(top);
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    if (listener != null && inspected != null) {
+                        listener.onCardSwipeUp(inspected);
+                    }
                 } else {
                     springCardHome(top);
                 }
                 isDragging = false;
+                crossedUpHaptic = false;
                 return true;
             }
             default:

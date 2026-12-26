@@ -26,6 +26,7 @@ import android.widget.ImageView;
 
 import com.swipeclean.gallery.model.PhotoItem;
 import com.swipeclean.gallery.model.WorkspaceMode;
+import com.swipeclean.gallery.util.SafeSecurityHelper;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -330,6 +331,30 @@ public final class PhotoBitmapLoader {
         });
     }
 
+    public void loadAmbientBitmapAsync(
+            Context context, PhotoItem item, int maxEdgePx, BitmapCallback callback) {
+        if (callback == null || item == null) {
+            return;
+        }
+        String ambKey = item.cacheKeyPrefix();
+        Bitmap cached = ambientBlurCache.get(ambKey);
+        if (cached != null && !cached.isRecycled()) {
+            callback.onBitmapReady(cached);
+            return;
+        }
+        if (item.isDocument() && !item.isPdf()) {
+            callback.onBitmapReady(null);
+            return;
+        }
+        Context appContext = context.getApplicationContext();
+        String key = cacheKey(item, maxEdgePx);
+        foregroundPool.execute(() -> {
+            Bitmap decoded = getOrDecode(appContext, item, maxEdgePx, key);
+            Bitmap ambient = decoded != null ? getOrCreateAmbient(ambKey, decoded) : null;
+            mainHandler.post(() -> callback.onBitmapReady(ambient));
+        });
+    }
+
     /**
      * Samples the ambient thumbnail across a sparse grid and returns a saturated, muted color
      * suitable for subtle adaptive backdrop refraction behind dark glass cards.
@@ -395,6 +420,10 @@ public final class PhotoBitmapLoader {
     }
 
     private static ApkInfo extractApkInfo(Context appContext, PhotoItem item) {
+        Uri parsedUri = Uri.parse(item.contentUri);
+        if (!SafeSecurityHelper.isSafeMediaUri(appContext, parsedUri)) {
+            return new ApkInfo(null, "", "");
+        }
         String directPath = resolveReadableApkPath(appContext, item);
         if (directPath != null) {
             return parseApkFile(appContext, directPath);
@@ -405,7 +434,8 @@ public final class PhotoBitmapLoader {
         File tempApk = null;
         try {
             tempApk = File.createTempFile("apk_icon_", ".apk", appContext.getCacheDir());
-            try (InputStream in = appContext.getContentResolver().openInputStream(Uri.parse(item.contentUri));
+            long totalCopied = 0L;
+            try (InputStream in = appContext.getContentResolver().openInputStream(parsedUri);
                  FileOutputStream out = new FileOutputStream(tempApk)) {
                 if (in == null) {
                     return new ApkInfo(null, "", "");
@@ -413,6 +443,10 @@ public final class PhotoBitmapLoader {
                 byte[] buf = new byte[16 * 1024];
                 int read;
                 while ((read = in.read(buf)) != -1) {
+                    totalCopied += read;
+                    if (totalCopied > APK_TEMP_COPY_MAX_BYTES) {
+                        return new ApkInfo(null, "", "");
+                    }
                     out.write(buf, 0, read);
                 }
             }
@@ -429,9 +463,14 @@ public final class PhotoBitmapLoader {
 
     private static String resolveReadableApkPath(Context appContext, PhotoItem item) {
         Uri uri = Uri.parse(item.contentUri);
+        if (!SafeSecurityHelper.isSafeMediaUri(appContext, uri)) {
+            return null;
+        }
+        File dataDir = appContext.getDataDir();
+        String privateRoot = dataDir != null ? dataDir.getAbsolutePath() : null;
         if ("file".equalsIgnoreCase(uri.getScheme())) {
             String path = uri.getPath();
-            if (path != null && new File(path).canRead()) {
+            if (SafeSecurityHelper.isSafeExternalFilePath(path, privateRoot) && new File(path).canRead()) {
                 return path;
             }
             return null;
@@ -444,7 +483,7 @@ public final class PhotoBitmapLoader {
                 null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 String path = cursor.getString(0);
-                if (path != null && !path.isEmpty() && new File(path).canRead()) {
+                if (SafeSecurityHelper.isSafeExternalFilePath(path, privateRoot) && new File(path).canRead()) {
                     return path;
                 }
             }
@@ -467,11 +506,13 @@ public final class PhotoBitmapLoader {
             try {
                 CharSequence rawLabel = pkgInfo.applicationInfo.loadLabel(pm);
                 if (rawLabel != null) {
-                    label = rawLabel.toString().trim();
+                    label = SafeSecurityHelper.sanitizeDisplayText(rawLabel.toString(), 96, false);
                 }
             } catch (Throwable ignored) {
             }
-            String version = pkgInfo.versionName != null ? pkgInfo.versionName.trim() : "";
+            String version = pkgInfo.versionName != null
+                    ? SafeSecurityHelper.sanitizeDisplayText(pkgInfo.versionName, 48, false)
+                    : "";
 
             Bitmap iconBmp = null;
             try {
@@ -500,9 +541,13 @@ public final class PhotoBitmapLoader {
         if (item == null || !item.isPdf() || item.contentUri == null || item.contentUri.isEmpty()) {
             return new PdfInspectResult(0, false);
         }
+        Uri parsedUri = Uri.parse(item.contentUri);
+        if (!SafeSecurityHelper.isSafeMediaUri(context, parsedUri)) {
+            return new PdfInspectResult(0, false);
+        }
         synchronized (PDF_RENDER_LOCK) {
             ContentResolver resolver = context.getApplicationContext().getContentResolver();
-            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(Uri.parse(item.contentUri), "r")) {
+            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(parsedUri, "r")) {
                 if (pfd == null) {
                     return new PdfInspectResult(0, false);
                 }
@@ -521,9 +566,13 @@ public final class PhotoBitmapLoader {
         if (uriString == null || uriString.isEmpty()) {
             return null;
         }
+        Uri parsedUri = Uri.parse(uriString);
+        if (!SafeSecurityHelper.isSafeMediaUri(context, parsedUri)) {
+            return null;
+        }
         synchronized (PDF_RENDER_LOCK) {
             ContentResolver resolver = context.getApplicationContext().getContentResolver();
-            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(Uri.parse(uriString), "r")) {
+            try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(parsedUri, "r")) {
                 if (pfd == null) return null;
                 try (PdfRenderer renderer = new PdfRenderer(pfd)) {
                     int total = renderer.getPageCount();

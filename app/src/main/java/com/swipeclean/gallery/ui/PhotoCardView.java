@@ -122,8 +122,8 @@ public final class PhotoCardView extends FrameLayout {
         float cardCornerDp = getResources().getDimension(R.dimen.card_corner_radius)
                 / getResources().getDisplayMetrics().density;
         GlassEffectHelper.applyDarkGloss(this, cardCornerDp, Color.WHITE, false);
-        GlassEffectHelper.applyDarkGloss(badgeMediaTop, 16f, Color.WHITE, false);
-        GlassEffectHelper.applyDarkGloss(docExtPill, 16f, Color.WHITE, false);
+        GlassEffectHelper.applyDarkGloss(badgeMediaTop, 10f, Color.WHITE, false);
+        GlassEffectHelper.applyDarkGloss(docExtPill, 10f, Color.WHITE, false);
         metaScrim = findViewById(R.id.card_meta_scrim);
         videoProgressTrack = findViewById(R.id.video_progress_track);
         videoProgressFill = findViewById(R.id.video_progress_fill);
@@ -379,15 +379,14 @@ public final class PhotoCardView extends FrameLayout {
     }
 
     private void applyDocSpec(DocStyleHelper.DocVisualSpec spec, String titleText) {
-        docHeroGlow.setColorFilter(spec.accentColor);
-        GlassEffectHelper.applyTintedDarkGloss(docTypeBadgeBox, 26f, spec.accentColor, false);
-        GlassEffectHelper.applyTintedDarkGloss(docExtPill, 16f, spec.accentColor, false);
+        docHeroGlow.setVisibility(GONE);
+        GlassEffectHelper.applyTintedDarkGloss(docTypeBadgeBox, 20f, spec.accentColor, false);
+        GlassEffectHelper.applyTintedDarkGloss(docExtPill, 8f, spec.accentColor, false);
         docTypeIcon.setImageResource(spec.iconRes);
         docTypeIcon.setColorFilter(spec.accentColor);
         docExtPill.setText(spec.pillText);
-        docExtPill.setTextColor(Color.WHITE);
+        docExtPill.setTextColor(spec.accentColor);
         docTitle.setText(titleText);
-        docTypeBadgeBox.post(() -> GlassEffectHelper.triggerGlossGleam(docTypeBadgeBox));
     }
 
     public void startInlineVideo(boolean muted) {

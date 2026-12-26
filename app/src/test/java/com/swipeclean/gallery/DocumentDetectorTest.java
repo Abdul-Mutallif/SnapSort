@@ -89,9 +89,18 @@ public class DocumentDetectorTest {
     public void supportedDocumentExtensionDetectionWorksAcrossCommonTypes() {
         assertTrue(MediaRepository.isSupportedDocument("notes.pdf", "application/pdf"));
         assertTrue(MediaRepository.isSupportedDocument("SnapSort-v1.1.0.apk", "application/octet-stream"));
-        assertTrue(MediaRepository.isSupportedDocument("backup.zip", ""));
         assertTrue(MediaRepository.isSupportedDocument("report.docx", ""));
+        assertTrue(MediaRepository.isSupportedDocument("budget.xlsx", ""));
+        assertFalse(MediaRepository.isSupportedDocument("backup.zip", "application/zip"));
+        assertFalse(MediaRepository.isSupportedDocument("archive.rar", ""));
         assertFalse(MediaRepository.isSupportedDocument("vacation.jpg", "image/jpeg"));
         assertFalse(MediaRepository.isSupportedDocument("clip.mp4", "video/mp4"));
+        assertFalse(MediaRepository.isSupportedDocument("notes.txt", "text/plain"));
+        assertFalse(MediaRepository.isSupportedDocument("CRASH.TXT", ""));
+        assertFalse(MediaRepository.isSupportedDocument("debug.log", "text/plain"));
+        assertFalse(MediaRepository.isSupportedDocument("app.LOG", "application/octet-stream"));
+        assertFalse(MediaRepository.isSupportedDocument("data.csv", "text/csv"));
+        assertFalse(MediaRepository.isSupportedDocument("readme.md", "text/markdown"));
+        assertFalse(MediaRepository.isSupportedDocument("config.json", "application/json"));
     }
 }

@@ -37,6 +37,7 @@ import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.ui.BinAdapter;
 import com.swipeclean.gallery.ui.GlassEffectHelper;
 import com.swipeclean.gallery.util.FormatUtils;
+import com.swipeclean.gallery.util.SafeSecurityHelper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,7 +74,9 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
     private View bottomBar;
     private TextView txtBinTitle;
     private TextView txtSubtitle;
+    private TextView txtSummaryHero;
     private TextView txtSummaryHeadline;
+    private TextView txtLifetimeFreed;
     private TextView btnRestoreAll;
     private TextView btnEmptyBin;
 
@@ -101,6 +104,7 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         }
 
         store = new SwipeStateStore(this);
+        SafeSecurityHelper.applyPrivacyFlag(this, store.isPrivacyScreenEnabled());
         bindViews();
         applyTitleForWorkspace();
         applyInsets();
@@ -135,19 +139,19 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         bottomBar = findViewById(R.id.bin_bottom_bar);
         txtBinTitle = findViewById(R.id.txt_bin_title);
         txtSubtitle = findViewById(R.id.txt_bin_subtitle);
+        txtSummaryHero = findViewById(R.id.txt_bin_summary_hero);
         txtSummaryHeadline = findViewById(R.id.txt_bin_summary_headline);
+        txtLifetimeFreed = findViewById(R.id.txt_bin_lifetime_freed);
         btnRestoreAll = findViewById(R.id.btn_restore_all);
         btnEmptyBin = findViewById(R.id.btn_empty_bin);
         View btnBinBack = findViewById(R.id.btn_bin_back);
-        GlassEffectHelper.attachLiquidPress(btnBinBack);
-        GlassEffectHelper.attachLiquidPress(btnRestoreAll);
-        GlassEffectHelper.attachLiquidPress(btnEmptyBin);
-        GlassEffectHelper.applyDarkGloss(btnBinBack, 22f, Color.WHITE, true);
-        GlassEffectHelper.applyDarkGloss(btnRestoreAll, 22f, getColor(R.color.keep_emerald), true);
-        GlassEffectHelper.applyTintedDarkGloss(binSummaryCard, 22f, getColor(R.color.delete_coral), false);
-        GlassEffectHelper.applyGemCtaGloss(btnEmptyBin, 28f, getColor(R.color.delete_coral));
-        GlassEffectHelper.startAmbientFloat(findViewById(R.id.bin_glow_emerald), 12f, 10f, 6800L);
-        GlassEffectHelper.startAmbientFloat(findViewById(R.id.bin_glow_coral), -14f, -12f, 7800L);
+        GlassEffectHelper.attachMorphingPress(btnBinBack, 12f, 9f);
+        GlassEffectHelper.attachMorphingPress(btnRestoreAll, 12f, 9f);
+        GlassEffectHelper.attachMorphingPress(btnEmptyBin, 12f, 9f);
+        GlassEffectHelper.applyDarkGloss(btnBinBack, 12f, Color.WHITE, true);
+        GlassEffectHelper.applyTintedDarkGloss(btnRestoreAll, 12f, getColor(R.color.keep_emerald), true);
+        binSummaryCard.setBackgroundResource(R.drawable.bg_bin_summary);
+        GlassEffectHelper.applyGemCtaGloss(btnEmptyBin, 12f, getColor(R.color.delete_coral));
 
         View.OnLayoutChangeListener padUpdater = (v, l, t, r, b, ol, ot, or, ob) -> syncRecyclerOverlayPadding();
         binTopOverlay.addOnLayoutChangeListener(padUpdater);
@@ -297,13 +301,16 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         View card = backdrop.findViewById(R.id.confirm_card);
         dialog.setContentView(backdrop);
 
+        int sheetMaxW = getResources().getDimensionPixelSize(R.dimen.sheet_max_width);
+        boolean isTabletMode = sheetMaxW > 0;
         float density = getResources().getDisplayMetrics().density;
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int maxCardW = Math.round(380f * density);
-        FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) card.getLayoutParams();
-        clp.width = Math.min(maxCardW, screenW - Math.round(48f * density));
-        clp.gravity = Gravity.CENTER;
-        card.setLayoutParams(clp);
+        if (isTabletMode) {
+            FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) card.getLayoutParams();
+            clp.width = Math.min(Math.round(420f * density), screenW - Math.round(48f * density));
+            clp.gravity = Gravity.CENTER;
+            card.setLayoutParams(clp);
+        }
 
         Window w = dialog.getWindow();
         if (w != null) {
@@ -317,9 +324,12 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
                 w.setNavigationBarContrastEnforced(false);
                 w.setStatusBarContrastEnforced(false);
             }
-            w.setDimAmount(0.46f);
+            w.setDimAmount(0.55f);
+            w.setGravity(isTabletMode ? Gravity.CENTER : Gravity.BOTTOM);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            GlassEffectHelper.enableWindowBlurIfSupported(w, 24);
+            if (store.isPrivacyScreenEnabled()) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
         }
 
         TextView txtTitle = backdrop.findViewById(R.id.txt_confirm_title);
@@ -332,14 +342,21 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
                 ? getString(R.string.doc_delete_confirm_message, bytesStr)
                 : getString(R.string.media_delete_confirm_message, count, noun, bytesStr));
 
-        GlassEffectHelper.attachLiquidPress(btnDelete);
-        GlassEffectHelper.attachLiquidPress(btnCancel);
-        GlassEffectHelper.applySheetGloss(card, 32f, false);
-        GlassEffectHelper.applyGemCtaGloss(btnDelete, 28f, getColor(R.color.delete_coral));
-        GlassEffectHelper.applyDarkGloss(btnCancel, 28f, Color.WHITE, true);
+        GlassEffectHelper.attachMorphingPress(btnDelete, 12f, 9f);
+        GlassEffectHelper.attachMorphingPress(btnCancel, 12f, 9f);
+        GlassEffectHelper.applySheetGloss(card, 20f, !isTabletMode);
+        GlassEffectHelper.applyGemCtaGloss(btnDelete, 12f, getColor(R.color.delete_coral));
+        GlassEffectHelper.applyDarkGloss(btnCancel, 12f, Color.WHITE, true);
 
-        GlassEffectHelper.animateBackdropBlur(binRoot, true, 18f);
-        dialog.setOnDismissListener(d -> GlassEffectHelper.animateBackdropBlur(binRoot, false, 18f));
+        if (!isTabletMode) {
+            final int cardPadBottom = card.getPaddingBottom();
+            ViewCompat.setOnApplyWindowInsetsListener(card, (v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), cardPadBottom + bars.bottom);
+                return insets;
+            });
+        }
+
         dialog.setOnCancelListener(d ->
                 Toast.makeText(this, R.string.delete_cancelled_toast, Toast.LENGTH_SHORT).show());
 
@@ -351,17 +368,27 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
             executePermanentDelete();
         });
 
-        card.setScaleX(0.88f);
-        card.setScaleY(0.88f);
-        card.setAlpha(0f);
         dialog.show();
-        card.animate()
-                .alpha(1f)
-                .setDuration(190L)
-                .setInterpolator(new DecelerateInterpolator(1.5f))
-                .start();
-        GlassEffectHelper.animateSpringScale(card, 1f, 0.72f, 440f);
-        card.postDelayed(() -> GlassEffectHelper.triggerGlossGleam(btnDelete), 180L);
+        if (isTabletMode) {
+            card.setScaleX(0.92f);
+            card.setScaleY(0.92f);
+            card.setAlpha(0f);
+            card.animate()
+                    .alpha(1f)
+                    .setDuration(190L)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+            GlassEffectHelper.animateSpringScale(card, 1f, 0.78f, 440f);
+        } else {
+            card.setTranslationY(240f);
+            card.setAlpha(0.6f);
+            card.animate()
+                    .translationY(0f)
+                    .alpha(1f)
+                    .setDuration(220L)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+        }
     }
 
     private void executePermanentDelete() {
@@ -404,6 +431,13 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
             for (Long id : deletedIds) {
                 PhotoBitmapLoader.getInstance().evictItem(workspaceMode, id);
             }
+            long freedBytes = 0L;
+            for (PhotoItem item : binItems) {
+                if (deletedSet.contains(item.id)) {
+                    freedBytes += item.sizeBytes;
+                }
+            }
+            store.recordPermanentDeletion(freedBytes, deletedIds.size());
             binItems.removeIf(item -> deletedSet.contains(item.id));
             adapter.submitList(binItems);
             updateUiState();
@@ -527,11 +561,27 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
 
         if (isEmpty) {
             txtSubtitle.setText(R.string.bin_empty_title);
+            long totalFreed = store.getTotalBytesFreed();
+            int totalDeleted = store.getTotalItemsDeleted();
+            if (txtLifetimeFreed != null) {
+                if (totalFreed > 0L) {
+                    txtLifetimeFreed.setText(getString(
+                            R.string.lifetime_freed_stat,
+                            FormatUtils.formatBytes(totalFreed),
+                            totalDeleted));
+                    GlassEffectHelper.applyTonalChip(
+                            txtLifetimeFreed, true, getColor(R.color.keep_emerald));
+                    txtLifetimeFreed.setVisibility(View.VISIBLE);
+                } else {
+                    txtLifetimeFreed.setVisibility(View.GONE);
+                }
+            }
         } else {
             String bytes = FormatUtils.formatBytes(totalBytes);
             txtSubtitle.setText(getString(R.string.bin_subtitle, count, bytes));
             String noun = workspaceNoun(count);
-            txtSummaryHeadline.setText(count + " " + noun + " · " + bytes + " ready to free");
+            txtSummaryHero.setText(bytes);
+            txtSummaryHeadline.setText(count + " " + noun + " ready to free");
             btnEmptyBin.setText(getString(R.string.bin_empty_action, count) + " · " + bytes);
         }
     }

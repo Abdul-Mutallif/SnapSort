@@ -101,34 +101,6 @@ public final class DocStyleHelper {
                     context.getString(R.string.doc_slides_hint));
         }
 
-        if ("ZIP".equals(ext) || "RAR".equals(ext) || "7Z".equals(ext)
-                || "TAR".equals(ext) || "GZ".equals(ext) || "BZ2".equals(ext)
-                || mime.contains("zip")
-                || mime.contains("rar")
-                || mime.contains("7z")
-                || mime.contains("compressed")
-                || mime.contains("gzip")) {
-            String pill = ext.isEmpty()
-                    ? context.getString(R.string.doc_archive_badge)
-                    : "." + ext + " · " + context.getString(R.string.doc_archive_badge);
-            return new DocVisualSpec(
-                    R.drawable.ic_doc_archive,
-                    context.getResources().getColor(R.color.accent_amber, null),
-                    pill,
-                    context.getString(R.string.doc_archive_hint));
-        }
-
-        if (item.isTextReadable()) {
-            String pill = ext.isEmpty()
-                    ? context.getString(R.string.doc_text_badge)
-                    : "." + ext + " · " + context.getString(R.string.doc_text_badge);
-            return new DocVisualSpec(
-                    R.drawable.ic_doc_text,
-                    context.getResources().getColor(R.color.accent_cyan, null),
-                    pill,
-                    "");
-        }
-
         String pill = ext.isEmpty()
                 ? context.getString(R.string.doc_generic_badge)
                 : "." + ext + " · " + context.getString(R.string.doc_generic_badge);

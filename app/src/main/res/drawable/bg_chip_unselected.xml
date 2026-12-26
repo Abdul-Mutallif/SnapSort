@@ -1,23 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#26FFFFFF">
-    <item android:id="@android:id/mask">
-        <shape android:shape="rectangle">
-            <solid android:color="#FFFFFFFF" />
-            <corners android:radius="19dp" />
-        </shape>
-    </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="#99192032"
-                android:centerColor="#8C101522"
-                android:endColor="#990C101A" />
-            <stroke
-                android:width="1dp"
-                android:color="#24FFFFFF" />
-            <corners android:radius="19dp" />
-        </shape>
-    </item>
-</ripple>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#242329" />
+    <corners android:radius="10dp" />
+</shape>

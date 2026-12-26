@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_obsidian">#07090E</color>
-    <color name="bg_surface">#CC161C2B</color>
-    <color name="bg_surface_elevated">#DC212A3E</color>
-    <color name="bg_card">#10141E</color>
-    <color name="border_subtle">#33FFFFFF</color>
+    <!-- Clean Material 3 Dark Charcoal Surface System (inspired by PdfReaderPro) -->
+    <color name="bg_obsidian">#0A0A0F</color>
+    <color name="bg_surface">#1A191F</color>
+    <color name="bg_surface_elevated">#242329</color>
+    <color name="bg_card">#141318</color>
+    <color name="border_subtle">#2E2D36</color>
 
-    <color name="text_primary">#F5F7FC</color>
-    <color name="text_secondary">#A8B2C6</color>
-    <color name="text_muted">#707A91</color>
+    <color name="text_primary">#E8E5F0</color>
+    <color name="text_secondary">#C9C5D4</color>
+    <color name="text_muted">#8C899A</color>
 
-    <color name="keep_emerald">#22C57E</color>
-    <color name="keep_emerald_soft">#2E22C57E</color>
-    <color name="delete_coral">#FF4D5E</color>
-    <color name="delete_coral_soft">#2EFF4D5E</color>
-    <color name="accent_amber">#F5A623</color>
-    <color name="accent_cyan">#38BDF8</color>
-    <color name="accent_violet">#A78BFA</color>
-    <color name="doc_word_blue">#60A5FA</color>
-    <color name="doc_slides_orange">#FB923C</color>
-    <color name="scrim_dark">#CC07090E</color>
+    <!-- Soft Pastel Semantic & Category Accents -->
+    <color name="keep_emerald">#3ECF9C</color>
+    <color name="keep_emerald_soft">#263ECF9C</color>
+    <color name="delete_coral">#EF5350</color>
+    <color name="delete_coral_soft">#24EF5350</color>
+    <color name="accent_amber">#FFB74D</color>
+    <color name="accent_cyan">#64B5F6</color>
+    <color name="accent_violet">#9181F4</color>
+    <color name="doc_word_blue">#64B5F6</color>
+    <color name="doc_slides_orange">#FFB74D</color>
+    <color name="scrim_dark">#99000000</color>
 </resources>

@@ -39,6 +39,9 @@ public final class SwipeStateStore {
     private static final String KEY_DOC_TYPE_FILTER = "doc_type_filter";
     private static final String KEY_SWIPE_COUNT = "total_swipes";
     private static final String KEY_DOC_TREE_URIS = "doc_tree_uris";
+    private static final String KEY_PRIVACY_SCREEN = "privacy_screen_enabled";
+    private static final String KEY_TOTAL_BYTES_FREED = "total_bytes_freed";
+    private static final String KEY_TOTAL_ITEMS_DELETED = "total_items_deleted";
 
     private final SharedPreferences imagePrefs;
     private final SharedPreferences videoPrefs;
@@ -147,15 +150,24 @@ public final class SwipeStateStore {
     public SwipeSession.DocTypeFilter getDocTypeFilter() {
         String raw = docPrefs.getString(KEY_DOC_TYPE_FILTER, SwipeSession.DocTypeFilter.ALL.name());
         try {
-            return SwipeSession.DocTypeFilter.valueOf(raw);
+            SwipeSession.DocTypeFilter parsed = SwipeSession.DocTypeFilter.valueOf(raw);
+            if (parsed == SwipeSession.DocTypeFilter.ARCHIVE || parsed == SwipeSession.DocTypeFilter.TEXT) {
+                return SwipeSession.DocTypeFilter.ALL;
+            }
+            return parsed;
         } catch (IllegalArgumentException ignored) {
             return SwipeSession.DocTypeFilter.ALL;
         }
     }
 
     public void setDocTypeFilter(SwipeSession.DocTypeFilter filter) {
+        SwipeSession.DocTypeFilter safe = (filter == null
+                || filter == SwipeSession.DocTypeFilter.ARCHIVE
+                || filter == SwipeSession.DocTypeFilter.TEXT)
+                ? SwipeSession.DocTypeFilter.ALL
+                : filter;
         docPrefs.edit()
-                .putString(KEY_DOC_TYPE_FILTER, (filter != null ? filter : SwipeSession.DocTypeFilter.ALL).name())
+                .putString(KEY_DOC_TYPE_FILTER, safe.name())
                 .apply();
     }
 
@@ -301,5 +313,41 @@ public final class SwipeStateStore {
         if (current < 1000) {
             imagePrefs.edit().putInt(KEY_SWIPE_COUNT, current + 1).apply();
         }
+    }
+
+    public boolean isPrivacyScreenEnabled() {
+        return imagePrefs.getBoolean(KEY_PRIVACY_SCREEN, false);
+    }
+
+    public void setPrivacyScreenEnabled(boolean enabled) {
+        imagePrefs.edit().putBoolean(KEY_PRIVACY_SCREEN, enabled).apply();
+    }
+
+    public long getTotalBytesFreed() {
+        return Math.max(0L, imagePrefs.getLong(KEY_TOTAL_BYTES_FREED, 0L));
+    }
+
+    public int getTotalItemsDeleted() {
+        return Math.max(0, imagePrefs.getInt(KEY_TOTAL_ITEMS_DELETED, 0));
+    }
+
+    public void recordPermanentDeletion(long bytesFreed, int itemCount) {
+        long safeBytes = Math.max(0L, bytesFreed);
+        int safeCount = Math.max(0, itemCount);
+        if (safeBytes == 0L && safeCount == 0) {
+            return;
+        }
+        long currentBytes = getTotalBytesFreed();
+        int currentCount = getTotalItemsDeleted();
+        long nextBytes = (Long.MAX_VALUE - currentBytes < safeBytes)
+                ? Long.MAX_VALUE
+                : (currentBytes + safeBytes);
+        int nextCount = (Integer.MAX_VALUE - currentCount < safeCount)
+                ? Integer.MAX_VALUE
+                : (currentCount + safeCount);
+        imagePrefs.edit()
+                .putLong(KEY_TOTAL_BYTES_FREED, nextBytes)
+                .putInt(KEY_TOTAL_ITEMS_DELETED, nextCount)
+                .apply();
     }
 }

@@ -9,11 +9,15 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -31,12 +35,16 @@ import com.swipeclean.gallery.model.SwipeSession;
 import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.util.FormatUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
  * Liquid Glass sheet dialog for switching Homes (Photos | Videos | Documents),
- * choosing Document file type filters (All, PDF, Docs & Office, APKs, Archives, Text),
+ * choosing Document file type filters (All, PDF, Docs & Office, APKs),
  * choosing workspace-tailored sort modes, and filtering folders.
+ * Selections apply live while keeping the sheet open until the user taps back,
+ * swipes back/down, or taps outside.
  */
 public final class AlbumPickerDialog {
     public interface Listener {
@@ -45,11 +53,454 @@ public final class AlbumPickerDialog {
         void onAlbumSelected(AlbumBucket bucket);
         void onSortModeSelected(SwipeSession.SortMode sortMode);
         void onResetKeptRequested();
+        void onRequestPermissionRequested();
+        void onSheetDismissed();
+    }
+
+    /**
+     * Live handle to an open Folders & Sort sheet so workspace loads, filter changes,
+     * and reset-kept counts refresh in place without closing the sheet prematurely.
+     */
+    public static final class Controller {
+        private final Dialog dialog;
+        private final Context context;
+        private final View sheetRoot;
+        private final boolean isTabletMode;
+        private final RecyclerView recycler;
+        private final FolderAdapter adapter;
+
+        private final View headerBadge;
+        private final ImageView headerIcon;
+        private final TextView resetBtn;
+
+        private final View segBar;
+        private final View thumb;
+        private final View tabPhotos;
+        private final View tabVideos;
+        private final View tabDocs;
+        private final ImageView icPhotos;
+        private final ImageView icVideos;
+        private final ImageView icDocs;
+        private final TextView txtPhotos;
+        private final TextView txtVideos;
+        private final TextView txtDocs;
+
+        private final View docTypeLabel;
+        private final View docTypeScroll;
+        private final TextView chipDocAll;
+        private final TextView chipDocPdf;
+        private final TextView chipDocOffice;
+        private final TextView chipDocApk;
+
+        private final TextView chipNewest;
+        private final TextView chipOldest;
+        private final TextView chipLargest;
+        private final TextView chipBlurry;
+        private final TextView chipLongest;
+        private final TextView chipShortClips;
+        private final TextView chipOldApks;
+        private final TextView chipDuplicates;
+
+        private WorkspaceMode workspace;
+        private SwipeSession.DocTypeFilter docType;
+        private SwipeSession.SortMode sortMode;
+        private String activeBucketId;
+        private int slotWidth;
+        private boolean dismissing;
+
+        private Controller(
+                Dialog dialog,
+                Context context,
+                View sheetRoot,
+                boolean isTabletMode,
+                WorkspaceMode workspace,
+                SwipeSession.DocTypeFilter docType,
+                List<AlbumBucket> buckets,
+                String activeBucketId,
+                SwipeSession.SortMode sortMode,
+                boolean hasAccess,
+                Listener listener) {
+            this.dialog = dialog;
+            this.context = context;
+            this.sheetRoot = sheetRoot;
+            this.isTabletMode = isTabletMode;
+            this.workspace = workspace != null ? workspace : WorkspaceMode.IMAGES;
+            this.docType = docType != null ? docType : SwipeSession.DocTypeFilter.ALL;
+            this.activeBucketId = activeBucketId != null ? activeBucketId : AlbumBucket.ALL_ID;
+            this.sortMode = SwipeSession.normalizeSortForWorkspace(sortMode, this.workspace);
+
+            this.headerBadge = sheetRoot.findViewById(R.id.sheet_header_badge);
+            this.headerIcon = sheetRoot.findViewById(R.id.sheet_header_icon);
+            this.resetBtn = sheetRoot.findViewById(R.id.btn_reset_kept);
+
+            this.segBar = sheetRoot.findViewById(R.id.workspace_segmented_bar);
+            this.thumb = sheetRoot.findViewById(R.id.segment_thumb);
+            this.tabPhotos = sheetRoot.findViewById(R.id.tab_workspace_photos);
+            this.tabVideos = sheetRoot.findViewById(R.id.tab_workspace_videos);
+            this.tabDocs = sheetRoot.findViewById(R.id.tab_workspace_docs);
+            this.icPhotos = sheetRoot.findViewById(R.id.ic_tab_photos);
+            this.icVideos = sheetRoot.findViewById(R.id.ic_tab_videos);
+            this.icDocs = sheetRoot.findViewById(R.id.ic_tab_docs);
+            this.txtPhotos = sheetRoot.findViewById(R.id.txt_tab_photos);
+            this.txtVideos = sheetRoot.findViewById(R.id.txt_tab_videos);
+            this.txtDocs = sheetRoot.findViewById(R.id.txt_tab_docs);
+
+            this.docTypeLabel = sheetRoot.findViewById(R.id.doc_type_section_label);
+            this.docTypeScroll = sheetRoot.findViewById(R.id.doc_type_scroll);
+            this.chipDocAll = sheetRoot.findViewById(R.id.chip_doc_all);
+            this.chipDocPdf = sheetRoot.findViewById(R.id.chip_doc_pdf);
+            this.chipDocOffice = sheetRoot.findViewById(R.id.chip_doc_office);
+            this.chipDocApk = sheetRoot.findViewById(R.id.chip_doc_apk);
+
+            this.chipNewest = sheetRoot.findViewById(R.id.chip_sort_newest);
+            this.chipOldest = sheetRoot.findViewById(R.id.chip_sort_oldest);
+            this.chipLargest = sheetRoot.findViewById(R.id.chip_sort_largest);
+            this.chipBlurry = sheetRoot.findViewById(R.id.chip_sort_blurry);
+            this.chipLongest = sheetRoot.findViewById(R.id.chip_sort_longest);
+            this.chipShortClips = sheetRoot.findViewById(R.id.chip_sort_short_clips);
+            this.chipOldApks = sheetRoot.findViewById(R.id.chip_sort_old_apks);
+            this.chipDuplicates = sheetRoot.findViewById(R.id.chip_sort_duplicates);
+
+            this.recycler = sheetRoot.findViewById(R.id.album_recycler);
+            this.recycler.setLayoutManager(new LinearLayoutManager(context));
+            this.adapter = new FolderAdapter(
+                    context,
+                    this.workspace,
+                    buckets,
+                    this.activeBucketId,
+                    hasAccess,
+                    false,
+                    bucket -> selectBucket(bucket, listener),
+                    () -> {
+                        if (!dismissing && listener != null) {
+                            listener.onRequestPermissionRequested();
+                        }
+                    });
+            this.recycler.setAdapter(this.adapter);
+
+            bindInteractions(listener);
+            updateRecyclerHeight(buckets != null ? buckets.size() : 0, hasAccess, false);
+            renderHeader();
+            renderWorkspaceTabs(false);
+            renderDocTypeChips();
+            renderSortChips();
+        }
+
+        public boolean isShowing() {
+            return dialog.isShowing();
+        }
+
+        public void dismissImmediate() {
+            dismissing = true;
+            if (dialog.isShowing()) {
+                dialog.dismiss();
+            }
+        }
+
+        public void dismissAnimated() {
+            if (dismissing || !dialog.isShowing()) {
+                return;
+            }
+            dismissing = true;
+            sheetRoot.animate().cancel();
+            if (isTabletMode) {
+                sheetRoot.animate()
+                        .scaleX(0.94f)
+                        .scaleY(0.94f)
+                        .alpha(0f)
+                        .setDuration(170L)
+                        .setInterpolator(new DecelerateInterpolator(1.3f))
+                        .withEndAction(this::safeDismiss)
+                        .start();
+            } else {
+                float slideDist = Math.max(sheetRoot.getHeight(), 320f);
+                sheetRoot.animate()
+                        .translationY(slideDist)
+                        .alpha(0f)
+                        .setDuration(190L)
+                        .setInterpolator(new DecelerateInterpolator(1.3f))
+                        .withEndAction(this::safeDismiss)
+                        .start();
+            }
+        }
+
+        public void updateState(
+                WorkspaceMode nextWorkspace,
+                SwipeSession.DocTypeFilter nextDocType,
+                List<AlbumBucket> buckets,
+                String nextBucketId,
+                SwipeSession.SortMode nextSortMode,
+                boolean hasAccess,
+                boolean isLoading) {
+            if (dismissing || !dialog.isShowing()) {
+                return;
+            }
+            WorkspaceMode resolvedWs = nextWorkspace != null ? nextWorkspace : WorkspaceMode.IMAGES;
+            boolean wsChanged = resolvedWs != this.workspace;
+            this.workspace = resolvedWs;
+            this.docType = nextDocType != null ? nextDocType : SwipeSession.DocTypeFilter.ALL;
+            this.activeBucketId = nextBucketId != null ? nextBucketId : AlbumBucket.ALL_ID;
+            this.sortMode = SwipeSession.normalizeSortForWorkspace(nextSortMode, this.workspace);
+
+            renderHeader();
+            renderWorkspaceTabs(wsChanged);
+            renderDocTypeChips();
+            renderSortChips();
+            this.adapter.update(this.workspace, buckets, this.activeBucketId, hasAccess, isLoading);
+            updateRecyclerHeight(buckets != null ? buckets.size() : 0, hasAccess, isLoading);
+        }
+
+        private void selectBucket(AlbumBucket bucket, Listener listener) {
+            if (dismissing || bucket == null) {
+                return;
+            }
+            this.activeBucketId = bucket.id;
+            this.adapter.setSelectedBucketId(bucket.id);
+            if (listener != null) {
+                listener.onAlbumSelected(bucket);
+            }
+        }
+
+        private void safeDismiss() {
+            if (dialog.isShowing()) {
+                dialog.dismiss();
+            }
+        }
+
+        private void bindInteractions(Listener listener) {
+            GlassEffectHelper.attachMorphingPress(resetBtn, 10f, 8f);
+            resetBtn.setOnClickListener(v -> {
+                if (!dismissing && listener != null) {
+                    listener.onResetKeptRequested();
+                }
+            });
+
+            GlassEffectHelper.applyDarkGloss(segBar, 12f, Color.WHITE, false);
+            GlassEffectHelper.attachLiquidPress(tabPhotos);
+            GlassEffectHelper.attachLiquidPress(tabVideos);
+            GlassEffectHelper.attachLiquidPress(tabDocs);
+
+            segBar.post(() -> {
+                int usable = Math.max(90, segBar.getWidth() - segBar.getPaddingLeft() - segBar.getPaddingRight());
+                slotWidth = usable / 3;
+                ViewGroup.LayoutParams lp = thumb.getLayoutParams();
+                lp.width = slotWidth;
+                thumb.setLayoutParams(lp);
+                thumb.setTranslationX(workspaceIndex(workspace) * slotWidth);
+                thumb.setVisibility(View.VISIBLE);
+            });
+
+            WorkspaceClick onWorkspaceClick = target -> {
+                if (dismissing || target == workspace) {
+                    return;
+                }
+                this.workspace = target;
+                this.sortMode = SwipeSession.normalizeSortForWorkspace(this.sortMode, target);
+                renderHeader();
+                renderWorkspaceTabs(true);
+                renderDocTypeChips();
+                renderSortChips();
+                this.adapter.update(target, Collections.emptyList(), AlbumBucket.ALL_ID, true, true);
+                updateRecyclerHeight(0, true, true);
+                if (listener != null) {
+                    listener.onWorkspaceSelected(target);
+                }
+            };
+            tabPhotos.setOnClickListener(v -> onWorkspaceClick.onPick(WorkspaceMode.IMAGES));
+            tabVideos.setOnClickListener(v -> onWorkspaceClick.onPick(WorkspaceMode.VIDEOS));
+            tabDocs.setOnClickListener(v -> onWorkspaceClick.onPick(WorkspaceMode.DOCUMENTS));
+
+            DocTypeClick onDocTypeClick = filter -> {
+                if (dismissing || filter == docType) {
+                    return;
+                }
+                this.docType = filter;
+                renderDocTypeChips();
+                if (listener != null) {
+                    listener.onDocTypeSelected(filter);
+                }
+            };
+            chipDocAll.setOnClickListener(v -> onDocTypeClick.onPick(SwipeSession.DocTypeFilter.ALL));
+            chipDocPdf.setOnClickListener(v -> onDocTypeClick.onPick(SwipeSession.DocTypeFilter.PDF));
+            chipDocOffice.setOnClickListener(v -> onDocTypeClick.onPick(SwipeSession.DocTypeFilter.OFFICE));
+            chipDocApk.setOnClickListener(v -> onDocTypeClick.onPick(SwipeSession.DocTypeFilter.APK));
+
+            SortClick onSortClick = mode -> {
+                if (dismissing) {
+                    return;
+                }
+                SwipeSession.SortMode normalized = SwipeSession.normalizeSortForWorkspace(mode, workspace);
+                if (normalized == sortMode) {
+                    return;
+                }
+                this.sortMode = normalized;
+                renderSortChips();
+                if (listener != null) {
+                    listener.onSortModeSelected(normalized);
+                }
+            };
+            chipNewest.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.NEWEST));
+            chipOldest.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.OLDEST));
+            chipLargest.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.LARGEST));
+            chipBlurry.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.BLURRY_FIRST));
+            chipLongest.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.LONGEST));
+            chipShortClips.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.SHORT_CLIPS));
+            chipOldApks.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.OLD_APKS));
+            chipDuplicates.setOnClickListener(v -> onSortClick.onPick(SwipeSession.SortMode.DUPLICATES));
+
+            if (!isTabletMode) {
+                attachSwipeDownDismiss(sheetRoot);
+                View sheetHeader = sheetRoot.findViewById(R.id.sheet_header);
+                if (sheetHeader != null) {
+                    attachSwipeDownDismiss(sheetHeader);
+                }
+            }
+        }
+
+        private void attachSwipeDownDismiss(View targetView) {
+            final int touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+            final float dismissThresholdPx = 84f * context.getResources().getDisplayMetrics().density;
+            targetView.setOnTouchListener(new View.OnTouchListener() {
+                private float startRawY;
+                private float startRawX;
+                private boolean dragging;
+
+                @Override
+                public boolean onTouch(View v, MotionEvent event) {
+                    if (dismissing) {
+                        return false;
+                    }
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            startRawY = event.getRawY();
+                            startRawX = event.getRawX();
+                            dragging = false;
+                            return true;
+                        case MotionEvent.ACTION_MOVE:
+                            float dy = event.getRawY() - startRawY;
+                            float dx = event.getRawX() - startRawX;
+                            if (!dragging && dy > touchSlop && Math.abs(dy) > Math.abs(dx) * 1.25f) {
+                                dragging = true;
+                            }
+                            if (dragging) {
+                                float clamped = Math.max(0f, dy);
+                                sheetRoot.setTranslationY(clamped);
+                            }
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            if (dragging) {
+                                if (sheetRoot.getTranslationY() >= dismissThresholdPx
+                                        && event.getActionMasked() == MotionEvent.ACTION_UP) {
+                                    dismissAnimated();
+                                } else {
+                                    sheetRoot.animate()
+                                            .translationY(0f)
+                                            .setDuration(180L)
+                                            .setInterpolator(new DecelerateInterpolator(1.6f))
+                                            .start();
+                                }
+                                dragging = false;
+                                return true;
+                            }
+                            return true;
+                        default:
+                            return false;
+                    }
+                }
+            });
+        }
+
+        private void renderHeader() {
+            int activeAccent = resolveWorkspaceAccent(context, workspace);
+            if (headerBadge != null && headerIcon != null) {
+                GradientDrawable badgeBg = new GradientDrawable();
+                badgeBg.setCornerRadius(9f * context.getResources().getDisplayMetrics().density);
+                badgeBg.setColor(Color.argb(
+                        38, Color.red(activeAccent), Color.green(activeAccent), Color.blue(activeAccent)));
+                headerBadge.setBackground(badgeBg);
+                headerIcon.setColorFilter(activeAccent);
+            }
+            GlassEffectHelper.applyTonalChip(resetBtn, false, activeAccent);
+        }
+
+        private void renderWorkspaceTabs(boolean animateThumb) {
+            int muted = context.getColor(R.color.text_secondary);
+            int violet = context.getColor(R.color.accent_violet);
+            int cyan = context.getColor(R.color.accent_cyan);
+            int amber = context.getColor(R.color.accent_amber);
+
+            styleWorkspaceTab(tabPhotos, icPhotos, txtPhotos, workspace == WorkspaceMode.IMAGES, violet, muted);
+            styleWorkspaceTab(tabVideos, icVideos, txtVideos, workspace == WorkspaceMode.VIDEOS, cyan, muted);
+            styleWorkspaceTab(tabDocs, icDocs, txtDocs, workspace == WorkspaceMode.DOCUMENTS, amber, muted);
+            GlassEffectHelper.applyTintedDarkGloss(
+                    thumb, 10f, resolveWorkspaceAccent(context, workspace), false);
+
+            if (slotWidth > 0) {
+                float targetX = workspaceIndex(workspace) * slotWidth;
+                if (animateThumb) {
+                    GlassEffectHelper.animateSpringTranslationX(thumb, targetX, 0.78f, 520f);
+                } else {
+                    thumb.setTranslationX(targetX);
+                }
+            }
+        }
+
+        private void renderDocTypeChips() {
+            if (workspace != WorkspaceMode.DOCUMENTS) {
+                docTypeLabel.setVisibility(View.GONE);
+                docTypeScroll.setVisibility(View.GONE);
+                return;
+            }
+            docTypeLabel.setVisibility(View.VISIBLE);
+            docTypeScroll.setVisibility(View.VISIBLE);
+
+            int amber = context.getColor(R.color.accent_amber);
+            int secondary = context.getColor(R.color.text_secondary);
+
+            styleChip(chipDocAll, docType == SwipeSession.DocTypeFilter.ALL, amber, secondary, 0);
+            styleChip(chipDocPdf, docType == SwipeSession.DocTypeFilter.PDF, amber, secondary, R.drawable.ic_document);
+            styleChip(chipDocOffice, docType == SwipeSession.DocTypeFilter.OFFICE, amber, secondary, R.drawable.ic_doc_word);
+            styleChip(chipDocApk, docType == SwipeSession.DocTypeFilter.APK, amber, secondary, R.drawable.ic_doc_apk);
+        }
+
+        private void renderSortChips() {
+            chipBlurry.setVisibility(workspace == WorkspaceMode.IMAGES ? View.VISIBLE : View.GONE);
+            chipLongest.setVisibility(workspace == WorkspaceMode.VIDEOS ? View.VISIBLE : View.GONE);
+            chipShortClips.setVisibility(workspace == WorkspaceMode.VIDEOS ? View.VISIBLE : View.GONE);
+            chipOldApks.setVisibility(workspace == WorkspaceMode.DOCUMENTS ? View.VISIBLE : View.GONE);
+
+            int accentColor = resolveWorkspaceAccent(context, workspace);
+            int secondary = context.getColor(R.color.text_secondary);
+
+            styleChip(chipNewest, sortMode == SwipeSession.SortMode.NEWEST, accentColor, secondary, 0);
+            styleChip(chipOldest, sortMode == SwipeSession.SortMode.OLDEST, accentColor, secondary, 0);
+            styleChip(chipLargest, sortMode == SwipeSession.SortMode.LARGEST, accentColor, secondary, 0);
+            styleChip(chipBlurry, sortMode == SwipeSession.SortMode.BLURRY_FIRST, accentColor, secondary, 0);
+            styleChip(chipLongest, sortMode == SwipeSession.SortMode.LONGEST, accentColor, secondary, R.drawable.ic_play);
+            styleChip(chipShortClips, sortMode == SwipeSession.SortMode.SHORT_CLIPS, accentColor, secondary, R.drawable.ic_play);
+            styleChip(chipOldApks, sortMode == SwipeSession.SortMode.OLD_APKS, accentColor, secondary, R.drawable.ic_doc_apk);
+            styleChip(chipDuplicates, sortMode == SwipeSession.SortMode.DUPLICATES, accentColor, secondary, R.drawable.ic_compare);
+        }
+
+        private void updateRecyclerHeight(int bucketCount, boolean hasAccess, boolean isLoading) {
+            int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
+            int estimatedItemPx = Math.round(68f * context.getResources().getDisplayMetrics().density);
+            float maxFrac = workspace == WorkspaceMode.DOCUMENTS ? 0.30f : 0.38f;
+            int maxListHeight = Math.round(screenHeight * maxFrac);
+            int rowCount = (isLoading || !hasAccess) ? 1 : Math.max(1, bucketCount);
+            int desiredHeight = Math.min(maxListHeight, rowCount * estimatedItemPx);
+            ViewGroup.LayoutParams lp = recycler.getLayoutParams();
+            if (lp.height != desiredHeight) {
+                lp.height = desiredHeight;
+                recycler.setLayoutParams(lp);
+            }
+        }
     }
 
     private AlbumPickerDialog() {}
 
-    public static void show(
+    public static Controller show(
             Context context,
             View blurBackdropTarget,
             WorkspaceMode activeWorkspace,
@@ -57,8 +508,21 @@ public final class AlbumPickerDialog {
             List<AlbumBucket> buckets,
             String activeBucketId,
             SwipeSession.SortMode activeSortMode,
+            boolean hasAccess,
+            boolean privacyScreenEnabled,
             Listener listener) {
-        Dialog dialog = new Dialog(context, android.R.style.Theme_DeviceDefault_NoActionBar);
+        final Controller[] holder = new Controller[1];
+        Dialog dialog = new Dialog(context, android.R.style.Theme_DeviceDefault_NoActionBar) {
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onBackPressed() {
+                if (holder[0] != null) {
+                    holder[0].dismissAnimated();
+                } else {
+                    super.onBackPressed();
+                }
+            }
+        };
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         View backdrop = LayoutInflater.from(context).inflate(R.layout.dialog_albums, null);
         View sheetRoot = backdrop.findViewById(R.id.sheet_root);
@@ -66,7 +530,7 @@ public final class AlbumPickerDialog {
 
         int sheetMaxW = context.getResources().getDimensionPixelSize(R.dimen.sheet_max_width);
         boolean isTabletMode = sheetMaxW > 0;
-        GlassEffectHelper.applySheetGloss(sheetRoot, 32f, !isTabletMode);
+        GlassEffectHelper.applySheetGloss(sheetRoot, 20f, !isTabletMode);
         if (isTabletMode) {
             FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) sheetRoot.getLayoutParams();
             slp.width = Math.min(sheetMaxW, context.getResources().getDisplayMetrics().widthPixels
@@ -80,6 +544,9 @@ public final class AlbumPickerDialog {
             WindowCompat.setDecorFitsSystemWindows(w, false);
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            if (privacyScreenEnabled) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            }
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             w.setStatusBarColor(Color.TRANSPARENT);
             w.setNavigationBarColor(Color.TRANSPARENT);
@@ -87,14 +554,10 @@ public final class AlbumPickerDialog {
                 w.setNavigationBarContrastEnforced(false);
                 w.setStatusBarContrastEnforced(false);
             }
-            w.setDimAmount(isTabletMode ? 0.48f : 0.44f);
+            w.setDimAmount(0.56f);
             w.setGravity(Gravity.BOTTOM);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            GlassEffectHelper.enableWindowBlurIfSupported(w, 24);
         }
-
-        GlassEffectHelper.animateBackdropBlur(blurBackdropTarget, true, 18f);
-        dialog.setOnDismissListener(d -> GlassEffectHelper.animateBackdropBlur(blurBackdropTarget, false, 18f));
 
         final int baseBottom = sheetRoot.getPaddingBottom();
         final int baseLeft = sheetRoot.getPaddingLeft();
@@ -112,7 +575,38 @@ public final class AlbumPickerDialog {
             });
         }
 
-        backdrop.setOnClickListener(v -> dialog.dismiss());
+        Controller controller = new Controller(
+                dialog,
+                context,
+                sheetRoot,
+                isTabletMode,
+                activeWorkspace,
+                activeDocType,
+                buckets,
+                activeBucketId,
+                activeSortMode,
+                hasAccess,
+                listener);
+        holder[0] = controller;
+
+        backdrop.setOnClickListener(v -> controller.dismissAnimated());
+        final OnBackInvokedCallback predictiveBackCallback;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            predictiveBackCallback = controller::dismissAnimated;
+            dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    predictiveBackCallback);
+        } else {
+            predictiveBackCallback = null;
+        }
+        dialog.setOnDismissListener(d -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && predictiveBackCallback != null) {
+                dialog.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(predictiveBackCallback);
+            }
+            if (listener != null) {
+                listener.onSheetDismissed();
+            }
+        });
 
         if (isTabletMode) {
             sheetRoot.setScaleX(0.93f);
@@ -147,63 +641,13 @@ public final class AlbumPickerDialog {
                 .setInterpolator(new DecelerateInterpolator())
                 .start();
 
-        View resetBtn = sheetRoot.findViewById(R.id.btn_reset_kept);
-        GlassEffectHelper.attachLiquidPress(resetBtn);
-        GlassEffectHelper.applyDarkGloss(resetBtn, 17f, Color.WHITE, true);
-        resetBtn.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (listener != null) {
-                listener.onResetKeptRequested();
-            }
-        });
-
-        setupWorkspaceSwitcher(context, sheetRoot, activeWorkspace, ws -> {
-            dialog.dismiss();
-            if (listener != null) {
-                listener.onWorkspaceSelected(ws);
-            }
-        });
-
-        setupDocTypeChips(context, sheetRoot, activeWorkspace, activeDocType, filter -> {
-            dialog.dismiss();
-            if (listener != null) {
-                listener.onDocTypeSelected(filter);
-            }
-        });
-
-        setupSortChips(context, sheetRoot, activeWorkspace, activeSortMode, mode -> {
-            dialog.dismiss();
-            if (listener != null) {
-                listener.onSortModeSelected(mode);
-            }
-        });
-
         GlassEffectHelper.staggerSpringIn(sheetRoot.findViewById(R.id.workspace_segmented_bar), 0);
         GlassEffectHelper.staggerSpringIn(sheetRoot.findViewById(R.id.doc_type_scroll), 1);
         GlassEffectHelper.staggerSpringIn(sheetRoot.findViewById(R.id.sort_scroll), 2);
         GlassEffectHelper.staggerSpringIn(sheetRoot.findViewById(R.id.album_recycler), 3);
 
-        RecyclerView recycler = sheetRoot.findViewById(R.id.album_recycler);
-        recycler.setLayoutManager(new LinearLayoutManager(context));
-
-        int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
-        int estimatedItemPx = Math.round(68f * context.getResources().getDisplayMetrics().density);
-        float maxFrac = activeWorkspace == WorkspaceMode.DOCUMENTS ? 0.30f : 0.38f;
-        int maxListHeight = Math.round(screenHeight * maxFrac);
-        int rowCount = Math.max(1, buckets.size());
-        int desiredHeight = Math.min(maxListHeight, rowCount * estimatedItemPx);
-        ViewGroup.LayoutParams lp = recycler.getLayoutParams();
-        lp.height = desiredHeight;
-        recycler.setLayoutParams(lp);
-
-        recycler.setAdapter(new FolderAdapter(context, activeWorkspace, buckets, activeBucketId, bucket -> {
-            dialog.dismiss();
-            if (listener != null) {
-                listener.onAlbumSelected(bucket);
-            }
-        }));
-
         dialog.show();
+        return controller;
     }
 
     private interface WorkspaceClick {
@@ -228,72 +672,6 @@ public final class AlbumPickerDialog {
         return 0;
     }
 
-    private static void setupWorkspaceSwitcher(
-            Context context,
-            View root,
-            WorkspaceMode active,
-            WorkspaceClick onPick) {
-        View segBar = root.findViewById(R.id.workspace_segmented_bar);
-        View thumb = root.findViewById(R.id.segment_thumb);
-        View tabPhotos = root.findViewById(R.id.tab_workspace_photos);
-        View tabVideos = root.findViewById(R.id.tab_workspace_videos);
-        View tabDocs = root.findViewById(R.id.tab_workspace_docs);
-
-        ImageView icPhotos = root.findViewById(R.id.ic_tab_photos);
-        ImageView icVideos = root.findViewById(R.id.ic_tab_videos);
-        ImageView icDocs = root.findViewById(R.id.ic_tab_docs);
-
-        TextView txtPhotos = root.findViewById(R.id.txt_tab_photos);
-        TextView txtVideos = root.findViewById(R.id.txt_tab_videos);
-        TextView txtDocs = root.findViewById(R.id.txt_tab_docs);
-
-        int muted = context.getColor(R.color.text_secondary);
-        int emerald = context.getColor(R.color.keep_emerald);
-        int cyan = context.getColor(R.color.accent_cyan);
-        int amber = context.getColor(R.color.accent_amber);
-
-        styleWorkspaceTab(tabPhotos, icPhotos, txtPhotos, active == WorkspaceMode.IMAGES, emerald, muted);
-        styleWorkspaceTab(tabVideos, icVideos, txtVideos, active == WorkspaceMode.VIDEOS, cyan, muted);
-        styleWorkspaceTab(tabDocs, icDocs, txtDocs, active == WorkspaceMode.DOCUMENTS, amber, muted);
-        GlassEffectHelper.applyDarkGloss(segBar, 23f, Color.WHITE, false);
-        GlassEffectHelper.applyDarkGloss(thumb, 19f, resolveWorkspaceAccent(context, active), false);
-
-        final int[] slotWidth = new int[]{0};
-        final boolean[] picking = new boolean[]{false};
-        segBar.post(() -> {
-            int usable = Math.max(90, segBar.getWidth() - segBar.getPaddingLeft() - segBar.getPaddingRight());
-            slotWidth[0] = usable / 3;
-            ViewGroup.LayoutParams lp = thumb.getLayoutParams();
-            lp.width = slotWidth[0];
-            thumb.setLayoutParams(lp);
-            thumb.setTranslationX(workspaceIndex(active) * slotWidth[0]);
-            thumb.setVisibility(View.VISIBLE);
-        });
-
-        GlassEffectHelper.attachLiquidPress(tabPhotos);
-        GlassEffectHelper.attachLiquidPress(tabVideos);
-        GlassEffectHelper.attachLiquidPress(tabDocs);
-
-        WorkspaceClick selectAnimated = target -> {
-            if (picking[0]) return;
-            picking[0] = true;
-            if (target == active || slotWidth[0] <= 0) {
-                onPick.onPick(target);
-                return;
-            }
-            styleWorkspaceTab(tabPhotos, icPhotos, txtPhotos, target == WorkspaceMode.IMAGES, emerald, muted);
-            styleWorkspaceTab(tabVideos, icVideos, txtVideos, target == WorkspaceMode.VIDEOS, cyan, muted);
-            styleWorkspaceTab(tabDocs, icDocs, txtDocs, target == WorkspaceMode.DOCUMENTS, amber, muted);
-            GlassEffectHelper.animateSpringTranslationX(
-                    thumb, workspaceIndex(target) * slotWidth[0], 0.78f, 520f);
-            segBar.postDelayed(() -> onPick.onPick(target), 175L);
-        };
-
-        tabPhotos.setOnClickListener(v -> selectAnimated.onPick(WorkspaceMode.IMAGES));
-        tabVideos.setOnClickListener(v -> selectAnimated.onPick(WorkspaceMode.VIDEOS));
-        tabDocs.setOnClickListener(v -> selectAnimated.onPick(WorkspaceMode.DOCUMENTS));
-    }
-
     private static void styleWorkspaceTab(
             View tab, ImageView icon, TextView label, boolean selected, int accentColor, int mutedColor) {
         tab.setBackgroundResource(0);
@@ -301,106 +679,18 @@ public final class AlbumPickerDialog {
         label.setTextColor(selected ? Color.WHITE : mutedColor);
     }
 
-    private static void setupDocTypeChips(
-            Context context,
-            View root,
-            WorkspaceMode workspace,
-            SwipeSession.DocTypeFilter activeFilter,
-            DocTypeClick onPick) {
-        View label = root.findViewById(R.id.doc_type_section_label);
-        View scroll = root.findViewById(R.id.doc_type_scroll);
-        if (workspace != WorkspaceMode.DOCUMENTS) {
-            label.setVisibility(View.GONE);
-            scroll.setVisibility(View.GONE);
-            return;
-        }
-        label.setVisibility(View.VISIBLE);
-        scroll.setVisibility(View.VISIBLE);
-
-        TextView chipAll = root.findViewById(R.id.chip_doc_all);
-        TextView chipPdf = root.findViewById(R.id.chip_doc_pdf);
-        TextView chipOffice = root.findViewById(R.id.chip_doc_office);
-        TextView chipApk = root.findViewById(R.id.chip_doc_apk);
-        TextView chipArchive = root.findViewById(R.id.chip_doc_archive);
-        TextView chipText = root.findViewById(R.id.chip_doc_text);
-
-        int amber = context.getColor(R.color.accent_amber);
-        int secondary = context.getColor(R.color.text_secondary);
-
-        styleChip(chipAll, activeFilter == SwipeSession.DocTypeFilter.ALL, amber, secondary, 0);
-        styleChip(chipPdf, activeFilter == SwipeSession.DocTypeFilter.PDF, amber, secondary, R.drawable.ic_document);
-        styleChip(chipOffice, activeFilter == SwipeSession.DocTypeFilter.OFFICE, amber, secondary, R.drawable.ic_doc_word);
-        styleChip(chipApk, activeFilter == SwipeSession.DocTypeFilter.APK, amber, secondary, R.drawable.ic_doc_apk);
-        styleChip(chipArchive, activeFilter == SwipeSession.DocTypeFilter.ARCHIVE, amber, secondary, R.drawable.ic_doc_archive);
-        styleChip(chipText, activeFilter == SwipeSession.DocTypeFilter.TEXT, amber, secondary, R.drawable.ic_doc_text);
-
-        chipAll.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.ALL));
-        chipPdf.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.PDF));
-        chipOffice.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.OFFICE));
-        chipApk.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.APK));
-        chipArchive.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.ARCHIVE));
-        chipText.setOnClickListener(v -> onPick.onPick(SwipeSession.DocTypeFilter.TEXT));
-    }
-
-    private static void setupSortChips(
-            Context context,
-            View root,
-            WorkspaceMode workspace,
-            SwipeSession.SortMode activeMode,
-            SortClick onClick) {
-        TextView chipNewest = root.findViewById(R.id.chip_sort_newest);
-        TextView chipOldest = root.findViewById(R.id.chip_sort_oldest);
-        TextView chipLargest = root.findViewById(R.id.chip_sort_largest);
-        TextView chipBlurry = root.findViewById(R.id.chip_sort_blurry);
-        TextView chipLongest = root.findViewById(R.id.chip_sort_longest);
-        TextView chipShortClips = root.findViewById(R.id.chip_sort_short_clips);
-        TextView chipOldApks = root.findViewById(R.id.chip_sort_old_apks);
-        TextView chipDuplicates = root.findViewById(R.id.chip_sort_duplicates);
-
-        chipBlurry.setVisibility(workspace == WorkspaceMode.IMAGES ? View.VISIBLE : View.GONE);
-        chipLongest.setVisibility(workspace == WorkspaceMode.VIDEOS ? View.VISIBLE : View.GONE);
-        chipShortClips.setVisibility(workspace == WorkspaceMode.VIDEOS ? View.VISIBLE : View.GONE);
-        chipOldApks.setVisibility(workspace == WorkspaceMode.DOCUMENTS ? View.VISIBLE : View.GONE);
-
-        int accentColor = resolveWorkspaceAccent(context, workspace);
-        int secondary = context.getColor(R.color.text_secondary);
-
-        styleChip(chipNewest, activeMode == SwipeSession.SortMode.NEWEST, accentColor, secondary, 0);
-        styleChip(chipOldest, activeMode == SwipeSession.SortMode.OLDEST, accentColor, secondary, 0);
-        styleChip(chipLargest, activeMode == SwipeSession.SortMode.LARGEST, accentColor, secondary, 0);
-        styleChip(chipBlurry, activeMode == SwipeSession.SortMode.BLURRY_FIRST, accentColor, secondary, R.drawable.ic_blur);
-        styleChip(chipLongest, activeMode == SwipeSession.SortMode.LONGEST, accentColor, secondary, R.drawable.ic_play);
-        styleChip(chipShortClips, activeMode == SwipeSession.SortMode.SHORT_CLIPS, accentColor, secondary, R.drawable.ic_play);
-        styleChip(chipOldApks, activeMode == SwipeSession.SortMode.OLD_APKS, accentColor, secondary, R.drawable.ic_doc_apk);
-        styleChip(chipDuplicates, activeMode == SwipeSession.SortMode.DUPLICATES, accentColor, secondary, R.drawable.ic_compare);
-
-        chipNewest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.NEWEST));
-        chipOldest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.OLDEST));
-        chipLargest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.LARGEST));
-        chipBlurry.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.BLURRY_FIRST));
-        chipLongest.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.LONGEST));
-        chipShortClips.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.SHORT_CLIPS));
-        chipOldApks.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.OLD_APKS));
-        chipDuplicates.setOnClickListener(v -> onClick.onPick(SwipeSession.SortMode.DUPLICATES));
-    }
-
     private static int resolveWorkspaceAccent(Context context, WorkspaceMode mode) {
         if (mode == WorkspaceMode.VIDEOS) return context.getColor(R.color.accent_cyan);
         if (mode == WorkspaceMode.DOCUMENTS) return context.getColor(R.color.accent_amber);
-        return context.getColor(R.color.keep_emerald);
+        return context.getColor(R.color.accent_violet);
     }
 
     private static void styleChip(
             TextView chip, boolean selected, int accentColor, int normalColor, int iconRes) {
-        GlassEffectHelper.attachLiquidPress(chip);
-        if (selected) {
-            float density = chip.getResources().getDisplayMetrics().density;
-            chip.setBackground(GlassEffectHelper.createTintedGlassBackground(density, accentColor, 19f));
-            chip.setTextColor(Color.WHITE);
-        } else {
-            GlassEffectHelper.applyDarkGloss(chip, 19f, Color.WHITE, true);
-            chip.setTextColor(normalColor);
-        }
+        GlassEffectHelper.attachMorphingPress(chip, 10f, 8f);
+        GlassEffectHelper.applyTonalChip(chip, selected, accentColor);
+        int inkColor = selected ? accentColor : normalColor;
+        chip.setTextColor(inkColor);
         if (iconRes != 0) {
             float density = chip.getResources().getDisplayMetrics().density;
             Drawable icon = chip.getContext().getDrawable(iconRes);
@@ -408,7 +698,7 @@ public final class AlbumPickerDialog {
                 Drawable wrapped = icon.mutate();
                 int sizePx = Math.round(14f * density);
                 wrapped.setBounds(0, 0, sizePx, sizePx);
-                wrapped.setTint(selected ? Color.WHITE : normalColor);
+                wrapped.setTint(inkColor);
                 chip.setCompoundDrawablesRelative(wrapped, null, null, null);
                 chip.setCompoundDrawablePadding(Math.round(5f * density));
             }
@@ -419,32 +709,68 @@ public final class AlbumPickerDialog {
 
     private static final class FolderAdapter extends RecyclerView.Adapter<FolderAdapter.Holder> {
         private final Context context;
-        private final WorkspaceMode workspace;
-        private final List<AlbumBucket> buckets;
-        private final String activeBucketId;
+        private WorkspaceMode workspace;
+        private final List<AlbumBucket> buckets = new ArrayList<>();
+        private String activeBucketId;
+        private boolean hasAccess;
+        private boolean isLoading;
         private final BucketClick onClick;
-        private final int accent;
+        private final Runnable onRequestAccess;
+        private int accent;
         private final int textPrimary;
         private final int textSecondary;
-        private final long maxFolderBytes;
+        private long maxFolderBytes = 1L;
 
         FolderAdapter(
                 Context context,
                 WorkspaceMode workspace,
-                List<AlbumBucket> buckets,
+                List<AlbumBucket> initialBuckets,
                 String activeBucketId,
-                BucketClick onClick) {
+                boolean hasAccess,
+                boolean isLoading,
+                BucketClick onClick,
+                Runnable onRequestAccess) {
             this.context = context;
-            this.workspace = workspace;
-            this.buckets = buckets;
-            this.activeBucketId = activeBucketId;
             this.onClick = onClick;
-            this.accent = resolveWorkspaceAccent(context, workspace);
+            this.onRequestAccess = onRequestAccess;
             this.textPrimary = context.getColor(R.color.text_primary);
             this.textSecondary = context.getColor(R.color.text_secondary);
+            applyData(workspace, initialBuckets, activeBucketId, hasAccess, isLoading);
+        }
+
+        void update(
+                WorkspaceMode nextWorkspace,
+                List<AlbumBucket> nextBuckets,
+                String nextBucketId,
+                boolean nextHasAccess,
+                boolean nextLoading) {
+            applyData(nextWorkspace, nextBuckets, nextBucketId, nextHasAccess, nextLoading);
+            notifyDataSetChanged();
+        }
+
+        void setSelectedBucketId(String bucketId) {
+            this.activeBucketId = bucketId != null ? bucketId : AlbumBucket.ALL_ID;
+            notifyDataSetChanged();
+        }
+
+        private void applyData(
+                WorkspaceMode nextWorkspace,
+                List<AlbumBucket> nextBuckets,
+                String nextBucketId,
+                boolean nextHasAccess,
+                boolean nextLoading) {
+            this.workspace = nextWorkspace != null ? nextWorkspace : WorkspaceMode.IMAGES;
+            this.activeBucketId = nextBucketId != null ? nextBucketId : AlbumBucket.ALL_ID;
+            this.hasAccess = nextHasAccess;
+            this.isLoading = nextLoading;
+            this.accent = resolveWorkspaceAccent(context, this.workspace);
+            this.buckets.clear();
+            if (nextBuckets != null) {
+                this.buckets.addAll(nextBuckets);
+            }
             long maxNonAll = 0L;
             long maxAny = 0L;
-            for (AlbumBucket b : buckets) {
+            for (AlbumBucket b : this.buckets) {
                 if (b.unreviewedBytes > maxAny) maxAny = b.unreviewedBytes;
                 if (!b.isAll() && b.unreviewedBytes > maxNonAll) maxNonAll = b.unreviewedBytes;
             }
@@ -453,6 +779,9 @@ public final class AlbumPickerDialog {
 
         @Override
         public int getItemCount() {
+            if (isLoading || !hasAccess) {
+                return 1;
+            }
             return buckets.size();
         }
 
@@ -464,24 +793,45 @@ public final class AlbumPickerDialog {
 
         @Override
         public void onBindViewHolder(Holder holder, int position) {
+            if (isLoading) {
+                bindStatusRow(
+                        holder,
+                        context.getString(R.string.album_picker_loading_folders),
+                        context.getString(R.string.album_picker_loading_subtitle),
+                        null,
+                        false,
+                        null);
+                return;
+            }
+            if (!hasAccess) {
+                bindStatusRow(
+                        holder,
+                        context.getString(R.string.album_picker_access_title),
+                        context.getString(R.string.album_picker_access_subtitle),
+                        context.getString(R.string.album_picker_allow_chip),
+                        true,
+                        v -> {
+                            if (onRequestAccess != null) {
+                                onRequestAccess.run();
+                            }
+                        });
+                return;
+            }
+
             AlbumBucket bucket = buckets.get(position);
             boolean selected = bucket.id.equals(activeBucketId);
 
-            if (selected) {
-                float density = context.getResources().getDisplayMetrics().density;
-                holder.rowContainer.setBackground(
-                        GlassEffectHelper.createTintedGlassBackground(density, accent, 20f));
-            } else {
-                GlassEffectHelper.applyDarkGloss(holder.rowContainer, 20f, Color.WHITE, true);
-            }
-            holder.iconBox.setBackgroundResource(
-                    selected ? R.drawable.bg_folder_badge_selected : R.drawable.bg_folder_badge);
+            GlassEffectHelper.applyTonalFolderRow(holder.rowContainer, selected, accent);
+            int boxColor = (selected || bucket.isAll())
+                    ? accent
+                    : context.getColor(R.color.accent_amber);
+            applyIconBadge(holder, boxColor, (selected || bucket.isAll()) ? 38 : 26);
 
             int allIcon = R.drawable.ic_photo_empty;
             if (workspace == WorkspaceMode.VIDEOS) allIcon = R.drawable.ic_video;
             else if (workspace == WorkspaceMode.DOCUMENTS) allIcon = R.drawable.ic_document;
             holder.icon.setImageResource(bucket.isAll() ? allIcon : R.drawable.ic_folder);
-            holder.icon.setColorFilter(selected ? accent : textSecondary);
+            holder.icon.setColorFilter(boxColor);
 
             holder.name.setText(bucket.name);
             holder.name.setTextColor(selected ? Color.WHITE : textPrimary);
@@ -493,8 +843,9 @@ public final class AlbumPickerDialog {
                 holder.subtitle.setText("All reviewed · " + bucket.totalCount + " total");
             }
 
+            holder.count.setVisibility(View.VISIBLE);
             holder.count.setText(bucket.unreviewedCount + " left");
-            holder.count.setTextColor(selected ? Color.WHITE : textSecondary);
+            holder.count.setTextColor(selected ? accent : textSecondary);
             holder.check.setColorFilter(accent);
             holder.check.setVisibility(selected ? View.VISIBLE : View.GONE);
 
@@ -507,18 +858,56 @@ public final class AlbumPickerDialog {
                 holder.heatFill.setScaleX(frac);
                 GradientDrawable fillBg = new GradientDrawable();
                 fillBg.setCornerRadius(2f * context.getResources().getDisplayMetrics().density);
-                fillBg.setColor(selected ? Color.argb(230, 255, 255, 255) : accent);
+                fillBg.setColor(accent);
                 holder.heatFill.setBackground(fillBg);
             } else {
                 holder.heatTrack.setVisibility(View.GONE);
             }
 
+            holder.itemView.setClickable(true);
+            holder.itemView.setEnabled(true);
             holder.itemView.setOnClickListener(v -> {
                 int pos = holder.getBindingAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION && onClick != null) {
+                if (pos != RecyclerView.NO_POSITION && pos < buckets.size() && onClick != null) {
                     onClick.onClick(buckets.get(pos));
                 }
             });
+        }
+
+        private void bindStatusRow(
+                Holder holder,
+                String title,
+                String subtitle,
+                String pillText,
+                boolean clickable,
+                View.OnClickListener clickListener) {
+            GlassEffectHelper.applyTonalFolderRow(holder.rowContainer, false, accent);
+            applyIconBadge(holder, accent, 32);
+            holder.icon.setImageResource(R.drawable.ic_folder);
+            holder.icon.setColorFilter(accent);
+            holder.name.setText(title);
+            holder.name.setTextColor(textPrimary);
+            holder.subtitle.setText(subtitle);
+            holder.check.setVisibility(View.GONE);
+            holder.heatTrack.setVisibility(View.GONE);
+            if (pillText != null) {
+                holder.count.setVisibility(View.VISIBLE);
+                holder.count.setText(pillText);
+                holder.count.setTextColor(accent);
+            } else {
+                holder.count.setVisibility(View.GONE);
+            }
+            holder.itemView.setClickable(clickable);
+            holder.itemView.setEnabled(clickable);
+            holder.itemView.setOnClickListener(clickListener);
+        }
+
+        private void applyIconBadge(Holder holder, int tintColor, int alpha) {
+            GradientDrawable iconBadge = new GradientDrawable();
+            iconBadge.setCornerRadius(12f * context.getResources().getDisplayMetrics().density);
+            iconBadge.setColor(Color.argb(
+                    alpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor)));
+            holder.iconBox.setBackground(iconBadge);
         }
 
         static final class Holder extends RecyclerView.ViewHolder {

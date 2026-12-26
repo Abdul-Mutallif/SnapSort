@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/banner-hero.svg" alt="SnapSort v1.2.0 Liquid Glass Hero Showcase — Swipe Right to Clean, Swipe Left to Keep" width="100%" />
+<img src=".github/assets/banner-hero.svg" alt="SnapSort Material 3 Dark Showcase — Swipe Right to Clean, Swipe Left to Keep" width="100%" />
 
 <br/><br/>
 
@@ -8,10 +8,10 @@
 [![Android CI](https://img.shields.io/github/actions/workflow/status/Abdul-Mutallif/SnapSort/android.yml?style=for-the-badge&label=CI%20Build&labelColor=0D121D)](https://github.com/Abdul-Mutallif/SnapSort/actions/workflows/android.yml)
 [![Offline First](https://img.shields.io/badge/Network-100%25_Offline-22C57E?style=for-the-badge&labelColor=0D121D)](#security)
 [![Android](https://img.shields.io/badge/Android-8.0_–_16%2B-38BDF8?style=for-the-badge&logo=android&logoColor=white&labelColor=0D121D)](#download)
-[![APK Size](https://img.shields.io/badge/APK-~254_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
+[![APK Size](https://img.shields.io/badge/APK-~261_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
 [![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=0D121D)](LICENSE)
 
-[**Download v1.2.0 APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Build From Source**](#build)
+[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Build From Source**](#build)
 
 </div>
 
@@ -23,9 +23,9 @@
   <img src=".github/assets/swipe-flow.svg" alt="SnapSort Two-Step Swipe Engine: Left to Keep, Right to Bin, Verified Deletion" width="100%" />
 </div>
 
-1. **Zero interruptions while sorting** — Flick right to stage clutter into the in-app **Bin**; flick left to keep memories and immediately line up the next shot for instant side-by-side comparison.
-2. **100-step Undo & Safe Bin** — Change your mind on the deck with **Undo**, or open that workspace's **Bin** anytime to inspect grid thumbnails, long-press to preview full-screen, or restore in one tap.
-3. **Verified permanent deletion** — Nothing leaves your phone until you tap **Delete from Phone**, confirm the explicit delete alert dialog, and approve Android's native `MediaStore.createDeleteRequest` prompt (Android 11+ photos & videos).
+1. **Zero interruptions while sorting** — Flick right to stage clutter into the in-app **Bin**; flick left to keep memories and immediately line up the next shot for instant side-by-side comparison; swipe **up** anytime to inspect file metadata and share safely.
+2. **Stay-open `Folders & Sort` + 100-step Undo** — Switch **Photos / Videos / Documents**, file type, sort order, or folder inside the sheet without getting kicked back to the deck after each tap; dismiss with **Back**, swipe back/down, or tap outside when ready.
+3. **Verified deletion & lifetime recap** — Nothing leaves your phone until you tap **Delete from Phone**, confirm the explicit delete alert dialog, and approve Android's native `MediaStore.createDeleteRequest` prompt (Android 11+ photos & videos). Track total space reclaimed with the local **Total freed** counter in **Bin** and **All caught up!**.
 
 ---
 
@@ -33,7 +33,7 @@
 
 ## 🗂️ Three Dedicated Homes
 
-Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Videos**, and **Documents** — each with its own independent queue, kept history, Bin, and smart filters.
+Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Videos**, and **Documents** — each with its own independent queue, kept history, Bin, workspace accent color, and smart filters.
 
 <div align="center">
   <img src=".github/assets/workspaces-showcase.svg" alt="Photos Home, Videos Home, and Documents Home Comparison" width="100%" />
@@ -55,8 +55,8 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
     <td width="50%" valign="top">
       <h3>🎬 Videos Home</h3>
       <ul>
-        <li><b>Inline Smooth Card Preview:</b> Hardware-accelerated <code>TextureView</code> loop plays the active video right inside the swipe card with a live progress track.</li>
-        <li><b>Smart Audio Control:</b> Muted by default so browsing stays quiet — tap the glass sound pill to unmute anytime.</li>
+        <li><b>Inline Smooth Card Preview:</b> Hardware-accelerated <code>TextureView</code> loop plays the active video right inside the swipe card (paused automatically while sheets are open).</li>
+        <li><b>Smart Audio Control:</b> Muted by default so browsing stays quiet — tap the sound pill to unmute anytime.</li>
         <li><b>Space-Saving Video Sorts:</b> Sort by <b>Longest</b>, <b>Short Clips (≤ 6s)</b>, <b>Largest</b>, <b>Newest</b>, <b>Oldest</b>, or <b>Duplicates</b>.</li>
         <li><b>Full-Screen Player:</b> Tap any video card to scrub with full playback controls.</li>
       </ul>
@@ -66,16 +66,17 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
     <td width="50%" valign="top">
       <h3>📄 Documents Home</h3>
       <ul>
-        <li><b>Offline Discovery &amp; Type Pills:</b> Scan <i>Downloads</i>, <i>Documents</i>, <i>Telegram</i>, and <i>WhatsApp Docs</i>, add custom SAF folders via <code>+</code>, and filter by <b>All</b>, <b>PDF</b>, <b>Docs &amp; Office</b>, <b>APKs</b>, <b>Archives</b>, or <b>Text</b>.</li>
-        <li><b>Rich Previews Without External Apps:</b> Native Page-1 PDF preview &amp; multi-page zoomable viewer, password-locked PDF detection (<code>PDF · LOCKED</code>), extracted APK icons, and stylized Office/Archive cards with text snippets.</li>
+        <li><b>Clean Offline Discovery:</b> Scans <i>Downloads</i>, <i>Documents</i>, <i>Telegram</i>, and <i>WhatsApp Docs</i>, plus optional custom SAF folders via <code>+</code>, with live filter chips for <b>All</b>, <b>PDF</b>, <b>Docs &amp; Office</b>, and <b>APKs</b> (automatically ignoring noisy <code>.txt</code>, <code>.log</code>, config, and archive files).</li>
+        <li><b>Rich Previews Without External Apps:</b> Native Page-1 PDF preview &amp; multi-page zoomable viewer, password-locked PDF detection (<code>PDF · LOCKED</code>), extracted APK icons, and stylized Word/Spreadsheet/Slides cards.</li>
         <li><b>Document Cleanup Sorts:</b> Spot bloated files with <b>Largest</b>, clean stale installers with <b>Old APKs</b>, or group exact copies via streamed <b>SHA-256 Duplicates</b>.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🫧 Liquid Glass UI &amp; Tablet Ready</h3>
+      <h3>🎨 Material 3 Charcoal UI, Privacy &amp; Stats</h3>
       <ul>
-        <li><b>iOS 26 / ColorOS 17 Glass Aesthetics:</b> Frosted specular capsules, reactive emerald/coral edge glows, adaptive card aura, and live hardware <code>RenderEffect</code> backdrop blur on Android 12+ (<code>API 31+</code>) with crisp translucent fallbacks on Android 8–11.</li>
-        <li><b>Tactile Spring Motion:</b> Custom <code>SpringAnimation</code> touch squash, floating glass bottom dock, and shimmer brand intro.</li>
+        <li><b>Dark Charcoal Surfaces:</b> Clean <code>#0A0A0F</code> canvas and <code>#141318</code> cards with soft pastel Violet (Photos), Cyan (Videos), and Amber (Documents) accents across top pills, sheets, and folder badges.</li>
+        <li><b>Privacy Lock Shield:</b> One-tap top-bar toggle enables <code>FLAG_SECURE</code> across the deck, Bin, sheets, and previews to hide content from Recent Apps thumbnails and block screenshots.</li>
+        <li><b>Predictive Back &amp; Storage Freed Counter:</b> Native Android 13+ predictive back gestures plus local tracking of cumulative gigabytes and items permanently deleted.</li>
         <li><b>Phones, Foldables &amp; Tablets:</b> Adaptive deck sizing (<code>460dp–500dp</code>) and 4- to 5-column Bin grids across <code>sw600dp</code> and <code>w840dp</code> screens.</li>
       </ul>
     </td>
@@ -92,8 +93,11 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
 | :--- | :--- |
 | **Swipe Left** / Tap **Keep** | Marks item safe, removes from queue, and sets it as your **Hold to compare** reference |
 | **Swipe Right** / Tap **Delete** | Moves item into that workspace's **Bin** (zero storage erased yet) |
+| **Swipe Up on Top Card** | Opens the **File Details & Share** sheet (folder, size, added date, resolution/duration/pages, path, full **Preview**, and scoped **Share**) |
 | **Pinch (`1×–4×`) / Double-Tap** | Zoom directly inside a Photo card without leaving the deck |
 | **Tap Top Card** | Open full-screen inspector (`ZoomImageView` · Scrubbable `VideoView` · Multi-Page `PdfRenderer` / `Open in External App`) |
+| **Tap Folder Pill (`Folders & Sort`)** | Stay-open sheet: switch Workspace, File Type, Order, or Folder, or reset kept counts live — press **Back**, swipe back/down, or tap outside to return to the deck |
+| **Tap Privacy Shield** *(Top Bar)* | Toggles **Privacy Lock** (`FLAG_SECURE`) on/off to block screenshots & Recent Apps previews |
 | **Press & Hold `Hold to compare`** | Temporarily flips top card to reveal your previous kept shot or duplicate group anchor |
 | **Tap Sound Pill** *(Videos)* | Toggle **Muted** / **Sound On** right on the card |
 | **Tap `Undo`** | Restores your last decision onto the top of the deck (up to 100 steps) |
@@ -106,7 +110,7 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
 ## 🛡️ Privacy & Zero-Telemetry Architecture
 
 <div align="center">
-  <img src=".github/assets/privacy-shield.svg" alt="SnapSort Privacy Metrics: 0 Bytes Sent, ~254 KB APK, 3 AndroidX Libraries, API 26+" width="100%" />
+  <img src=".github/assets/privacy-shield.svg" alt="SnapSort Privacy Metrics: 0 Bytes Sent, ~261 KB APK, 3 AndroidX Libraries, API 26+" width="100%" />
 </div>
 
 <br/>
@@ -114,9 +118,9 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
 | Guarantee | Details |
 | :--- | :--- |
 | **Zero `INTERNET` Permission** | `AndroidManifest.xml` declares neither `INTERNET` nor `ACCESS_NETWORK_STATE`. Android blocks all network traffic at the OS level. |
-| **Minimal Dependencies (~254 KB)** | Built strictly with Java + 3 lightweight AndroidX artifacts (`core`, `dynamicanimation`, `recyclerview`) — zero ad SDKs, telemetry, or Kotlin stdlib bloat. |
+| **Minimal Dependencies (~261 KB)** | Built strictly with Java + 3 lightweight AndroidX artifacts (`core`, `dynamicanimation`, `recyclerview`) — zero ad SDKs, telemetry, or Kotlin stdlib bloat. |
 | **Scoped On-Demand Permissions** | **Photos** requests `READ_MEDIA_IMAGES` (+ Android 14+ partial access `READ_MEDIA_VISUAL_USER_SELECTED`); **Videos** requests `READ_MEDIA_VIDEO`; **Documents** requests `MANAGE_EXTERNAL_STORAGE` only if you open Documents Home on Android 11+ (with optional extra SAF folders via `+`). |
-| **Hardened Manifest & Builds** | `allowBackup="false"`, unexported internal screens/FileProvider (`exported="false"`), and Google `dependenciesInfo` stripped for reproducible APKs. |
+| **Privacy Lock & Input Hardening** | Optional top-bar `FLAG_SECURE` toggle hides screenshots & Recent Apps thumbnails; `SafeSecurityHelper` strips Unicode Bidi/control chars from filenames, rejects path traversal, restricts `FileProvider` strictly to bounded `shared_preview` cache copies, and disables cloud/device backups (`allowBackup="false"`, `backup_rules.xml`, `data_extraction_rules.xml`). |
 
 Read the full security model in [SECURITY.md](SECURITY.md).
 
@@ -175,13 +179,14 @@ The release APK is compiled to `app/build/outputs/apk/release/app-release.apk`.
 <details>
 <summary><b>🧩 Project Architecture & Core Modules</b></summary>
 
-- [`MainActivity.java`](app/src/main/java/com/swipeclean/gallery/MainActivity.java) — Edge-to-edge workspace host (`Photos`, `Videos`, `Documents`), permission flows, intro shimmer animation, and deck binding
+- [`MainActivity.java`](app/src/main/java/com/swipeclean/gallery/MainActivity.java) — Edge-to-edge workspace host (`Photos`, `Videos`, `Documents`), permission flows, intro shimmer animation, Privacy Lock toggle, and deck binding
 - [`SwipeSession.java`](app/src/main/java/com/swipeclean/gallery/model/SwipeSession.java) — Pure Java queue state machine, sort/filter orchestration, duplicate grouping, and 100-step undo history
-- [`SwipeDeckView.java`](app/src/main/java/com/swipeclean/gallery/ui/SwipeDeckView.java) & [`PhotoCardView.java`](app/src/main/java/com/swipeclean/gallery/ui/PhotoCardView.java) — 120Hz `SpringAnimation` physics deck, pinch zoom, inline `TextureView` video playback, and Page-1 PDF / file card rendering
-- [`GlassEffectHelper.java`](app/src/main/java/com/swipeclean/gallery/ui/GlassEffectHelper.java) — Liquid Glass specular chrome, `RenderEffect` backdrop blur (`API 31+`), and liquid spring press feedback
+- [`SwipeDeckView.java`](app/src/main/java/com/swipeclean/gallery/ui/SwipeDeckView.java) & [`PhotoCardView.java`](app/src/main/java/com/swipeclean/gallery/ui/PhotoCardView.java) — 120Hz `SpringAnimation` physics deck, pinch zoom, swipe-up inspection trigger, inline `TextureView` video playback, and Page-1 PDF / file card rendering
+- [`AlbumPickerDialog.java`](app/src/main/java/com/swipeclean/gallery/ui/AlbumPickerDialog.java) & [`ItemDetailsDialog.java`](app/src/main/java/com/swipeclean/gallery/ui/ItemDetailsDialog.java) — Stay-open Material 3 Charcoal **Folders & Sort** sheet and **File Details & Share** inspector with API 33+ predictive back
+- [`GlassEffectHelper.java`](app/src/main/java/com/swipeclean/gallery/ui/GlassEffectHelper.java) — Material 3 Charcoal surface styling, tonal chips, `RenderEffect` backdrop blur (`API 31+`), and spring touch physics
 - [`BlurDetector.java`](app/src/main/java/com/swipeclean/gallery/data/BlurDetector.java), [`DuplicateDetector.java`](app/src/main/java/com/swipeclean/gallery/data/DuplicateDetector.java) & [`DocumentDetector.java`](app/src/main/java/com/swipeclean/gallery/data/DocumentDetector.java) — Offline Laplacian sharpness, 64-bit dHash burst matching, and streamed SHA-256 document deduplication
-- [`MediaRepository.java`](app/src/main/java/com/swipeclean/gallery/data/MediaRepository.java) & [`BinActivity.java`](app/src/main/java/com/swipeclean/gallery/BinActivity.java) — MediaStore / SAF discovery, workspace Bins, and safe deletion confirmation flows
-- [`PhotoPreviewActivity.java`](app/src/main/java/com/swipeclean/gallery/PhotoPreviewActivity.java) — Full-screen photo zoom, scrubbable video playback, and multi-page zoomable PDF reader
+- [`MediaRepository.java`](app/src/main/java/com/swipeclean/gallery/data/MediaRepository.java), [`BinActivity.java`](app/src/main/java/com/swipeclean/gallery/BinActivity.java) & [`SwipeStateStore.java`](app/src/main/java/com/swipeclean/gallery/data/SwipeStateStore.java) — MediaStore / SAF discovery, workspace Bins, safe deletion confirmation flows, and lifetime storage-freed tracking
+- [`SafeSecurityHelper.java`](app/src/main/java/com/swipeclean/gallery/util/SafeSecurityHelper.java) & [`PhotoPreviewActivity.java`](app/src/main/java/com/swipeclean/gallery/PhotoPreviewActivity.java) — URI/path validation, Bidi filename sanitization, bounded `FileProvider` sharing, `FLAG_SECURE`, and full-screen media/PDF viewer
 
 </details>
 

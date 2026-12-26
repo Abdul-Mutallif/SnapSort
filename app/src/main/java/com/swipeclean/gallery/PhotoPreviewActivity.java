@@ -23,11 +23,13 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.swipeclean.gallery.data.MediaRepository;
 import com.swipeclean.gallery.data.PhotoBitmapLoader;
+import com.swipeclean.gallery.data.SwipeStateStore;
 import com.swipeclean.gallery.model.PhotoItem;
 import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.ui.DocStyleHelper;
 import com.swipeclean.gallery.ui.GlassEffectHelper;
 import com.swipeclean.gallery.ui.ZoomImageView;
+import com.swipeclean.gallery.util.SafeSecurityHelper;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,14 +77,17 @@ public final class PhotoPreviewActivity extends Activity {
             getWindow().setStatusBarContrastEnforced(false);
         }
         setContentView(R.layout.activity_preview);
+        SafeSecurityHelper.applyPrivacyFlag(this, new SwipeStateStore(this).isPrivacyScreenEnabled());
 
         long photoId = getIntent().getLongExtra(EXTRA_PHOTO_ID, -1L);
         int orientation = getIntent().getIntExtra(EXTRA_PHOTO_ORIENTATION, 0);
-        String meta = getIntent().getStringExtra(EXTRA_PHOTO_META);
+        String meta = SafeSecurityHelper.sanitizeDisplayText(
+                getIntent().getStringExtra(EXTRA_PHOTO_META), 255, false);
         String mediaTypeRaw = getIntent().getStringExtra(EXTRA_MEDIA_TYPE);
         String contentUri = getIntent().getStringExtra(EXTRA_CONTENT_URI);
         String mimeType = getIntent().getStringExtra(EXTRA_MIME_TYPE);
-        String displayName = getIntent().getStringExtra(EXTRA_DISPLAY_NAME);
+        String displayName = SafeSecurityHelper.sanitizeFilename(
+                getIntent().getStringExtra(EXTRA_DISPLAY_NAME));
 
         WorkspaceMode mode = WorkspaceMode.IMAGES;
         if (mediaTypeRaw != null) {
@@ -94,7 +99,10 @@ public final class PhotoPreviewActivity extends Activity {
         if ((contentUri == null || contentUri.isEmpty()) && photoId >= 0) {
             contentUri = MediaRepository.uriForId(mode, photoId).toString();
         }
-        if (photoId < 0 || contentUri == null || contentUri.isEmpty()) {
+        if (photoId < 0
+                || contentUri == null
+                || contentUri.isEmpty()
+                || !SafeSecurityHelper.isSafeMediaUri(this, Uri.parse(contentUri))) {
             finish();
             return;
         }
@@ -135,11 +143,11 @@ public final class PhotoPreviewActivity extends Activity {
         docNameView = findViewById(R.id.txt_preview_doc_name);
         docSnippetView = findViewById(R.id.txt_preview_doc_snippet);
         TextView btnOpenExternal = findViewById(R.id.btn_preview_open_external);
-        GlassEffectHelper.attachLiquidPress(btnOpenExternal);
-        GlassEffectHelper.applyDarkGloss(btnOpenExternal, 20f, getColor(R.color.accent_amber), true);
-        GlassEffectHelper.applySheetGloss(docCard, 28f, false);
-        GlassEffectHelper.applyDarkGloss(pdfPager, 22f, Color.WHITE, false);
-        GlassEffectHelper.applyDarkGloss(hintPill, 20f, Color.WHITE, false);
+        GlassEffectHelper.attachMorphingPress(btnOpenExternal, 12f, 9f);
+        GlassEffectHelper.applyDarkGloss(btnOpenExternal, 12f, getColor(R.color.accent_amber), true);
+        GlassEffectHelper.applySheetGloss(docCard, 18f, false);
+        GlassEffectHelper.applyDarkGloss(pdfPager, 12f, Color.WHITE, false);
+        GlassEffectHelper.applyDarkGloss(hintPill, 10f, Color.WHITE, false);
 
         if (mode == WorkspaceMode.VIDEOS) {
             zoomView.setVisibility(View.GONE);
@@ -308,13 +316,35 @@ public final class PhotoPreviewActivity extends Activity {
     private void openExternally(String uriStr, String mimeType) {
         try {
             Uri rawUri = Uri.parse(uriStr);
-            Uri launchUri = rawUri;
-            if ("file".equalsIgnoreCase(rawUri.getScheme()) && rawUri.getPath() != null) {
-                launchUri = androidx.core.content.FileProvider.getUriForFile(
-                        this,
-                        getPackageName() + ".fileprovider",
-                        new java.io.File(rawUri.getPath()));
+            if (!SafeSecurityHelper.isSafeMediaUri(this, rawUri)) {
+                Toast.makeText(this, "Blocked unsafe file URI", Toast.LENGTH_SHORT).show();
+                return;
             }
+            if ("file".equalsIgnoreCase(rawUri.getScheme())) {
+                ioExecutor.execute(() -> {
+                    Uri providerUri = SafeSecurityHelper.resolveShareableUriBlocking(
+                            PhotoPreviewActivity.this, uriStr, SafeSecurityHelper.MAX_SAFE_APK_COPY_BYTES);
+                    mainHandler.post(() -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
+                        if (providerUri != null) {
+                            launchViewChooser(providerUri, mimeType);
+                        } else {
+                            Toast.makeText(PhotoPreviewActivity.this, "File too large or unavailable to share", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                });
+                return;
+            }
+            launchViewChooser(rawUri, mimeType);
+        } catch (Throwable ignored) {
+            Toast.makeText(this, "No app available to open file", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void launchViewChooser(Uri launchUri, String mimeType) {
+        try {
             Intent viewIntent = new Intent(Intent.ACTION_VIEW);
             if (mimeType != null && !mimeType.isEmpty()) {
                 viewIntent.setDataAndType(launchUri, mimeType);

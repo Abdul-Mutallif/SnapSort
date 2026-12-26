@@ -117,14 +117,7 @@ public final class PhotoItem {
     }
 
     public boolean isTextReadable() {
-        String ext = fileExtension();
-        return "txt".equals(ext)
-                || "csv".equals(ext)
-                || "log".equals(ext)
-                || "md".equals(ext)
-                || "json".equals(ext)
-                || "xml".equals(ext)
-                || mimeType.startsWith("text/");
+        return false;
     }
 
     public String cacheKeyPrefix() {

@@ -36,7 +36,7 @@
     <string name="perm_videos_grant">Allow Video Access</string>
 
     <string name="perm_docs_title">Access All Documents</string>
-    <string name="perm_docs_subtitle">Allow device file access so SnapSort can scan Downloads, Documents, and WhatsApp Docs for unused PDFs, APKs, and ZIPs offline.</string>
+    <string name="perm_docs_subtitle">Allow device file access so SnapSort can scan Downloads, Documents, and WhatsApp Docs for unused PDFs, Office docs, and APKs offline.</string>
     <string name="perm_docs_grant">Allow Document Access</string>
 
     <!-- Empty states -->
@@ -71,15 +71,23 @@
 
     <!-- Folders & Sort Sheet -->
     <string name="album_picker_title">Folders &amp; Sort</string>
+    <string name="album_picker_subtitle">Pick options below · Back when ready</string>
+    <string name="album_picker_loading_folders">Loading folders…</string>
+    <string name="album_picker_loading_subtitle">Scanning workspace items</string>
+    <string name="album_picker_access_title">Access needed to browse folders</string>
+    <string name="album_picker_access_subtitle">Tap to allow or press Back when ready</string>
+    <string name="album_picker_allow_chip">Allow</string>
+    <string name="privacy_shield_desc">Privacy Lock</string>
+    <string name="privacy_shield_enabled">Privacy Lock ON · Screenshots &amp; Recents hidden</string>
+    <string name="privacy_shield_disabled">Privacy Lock OFF</string>
     <string name="sort_section_label">ORDER</string>
     <string name="folders_section_label">FOLDERS</string>
+    <string name="confirm_action_cannot_be_undone">This action cannot be undone</string>
     <string name="doc_type_section_label">FILE TYPE</string>
     <string name="doc_type_all">All</string>
     <string name="doc_type_pdf">PDF</string>
     <string name="doc_type_office">Docs &amp; Office</string>
     <string name="doc_type_apk">APKs</string>
-    <string name="doc_type_archive">Archives</string>
-    <string name="doc_type_text">Text</string>
     <string name="sort_newest">Newest</string>
     <string name="sort_oldest">Oldest</string>
     <string name="sort_largest">Largest</string>
@@ -95,6 +103,7 @@
     <string name="video_sound_muted">Muted · Tap to unmute</string>
 
     <string name="reset_kept_for_album">Reset kept</string>
+    <string name="reset_kept_done">Kept items reset</string>
     <string name="preview_hint">Pinch to zoom · Tap anywhere to close</string>
     <string name="preview_pdf_hint">PDF Page %1$d of %2$d · Tap to close</string>
     <string name="preview_doc_open_external">Open in External App</string>
@@ -105,15 +114,25 @@
     <string name="doc_word_badge">WORD DOC</string>
     <string name="doc_sheet_badge">SPREADSHEET</string>
     <string name="doc_slides_badge">PRESENTATION</string>
-    <string name="doc_archive_badge">ARCHIVE</string>
-    <string name="doc_text_badge">TEXT / CODE</string>
     <string name="doc_generic_badge">DOCUMENT</string>
     <string name="doc_apk_default_hint">Android Installer Package · Tap to inspect</string>
     <string name="doc_word_hint">Document File · Tap card to open</string>
     <string name="doc_sheet_hint">Spreadsheet File · Tap card to open</string>
     <string name="doc_slides_hint">Slides Presentation · Tap card to open</string>
-    <string name="doc_archive_hint">Compressed Archive Package</string>
     <string name="doc_generic_hint">Tap card to inspect or open externally</string>
+
+    <!-- Lifetime Storage Freed & File Details Sheet -->
+    <string name="lifetime_freed_stat">Total freed: %1$s · %2$d items</string>
+    <string name="details_sheet_title">File Details</string>
+    <string name="details_label_folder">Folder</string>
+    <string name="details_label_size">Size</string>
+    <string name="details_label_date">Added</string>
+    <string name="details_label_info">Specs</string>
+    <string name="details_label_path">Location</string>
+    <string name="details_action_share">Share</string>
+    <string name="details_action_open">Preview</string>
+    <string name="details_share_title">Share file</string>
+    <string name="details_share_unavailable">Cannot share this file safely</string>
 
     <string name="developer_credit">SnapSort · Crafted by Abdul Mutallif</string>
     <string name="developer_welcome_credit">Crafted by Abdul Mutallif</string>

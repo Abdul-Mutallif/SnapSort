@@ -29,6 +29,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -48,9 +49,12 @@ import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.ui.AlbumPickerDialog;
 import com.swipeclean.gallery.ui.DocStyleHelper;
 import com.swipeclean.gallery.ui.GlassEffectHelper;
+import com.swipeclean.gallery.ui.ItemDetailsDialog;
 import com.swipeclean.gallery.ui.SwipeDeckView;
 import com.swipeclean.gallery.util.FormatUtils;
+import com.swipeclean.gallery.util.SafeSecurityHelper;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,6 +89,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private boolean videoMuted = true;
 
     private View rootContainer;
+    private ImageView ambientFrostedBackdrop;
     private View ambientGlowLeft;
     private View ambientAdaptiveGlow;
     private GradientDrawable adaptiveGlowDrawable;
@@ -92,6 +97,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private int currentAdaptiveColor = 0;
     private LinearLayout mainContent;
     private View topBar;
+    private View headerProgressTrack;
+    private View headerProgressFill;
+    private GradientDrawable headerProgressDrawable;
     private View stageContainer;
     private View edgeGlowLeft;
     private View edgeGlowRight;
@@ -106,7 +114,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private ImageView icVideoSound;
     private TextView txtVideoSound;
     private View bottomActions;
+    private View bottomDockCapsule;
     private View btnAlbumPicker;
+    private ImageButton btnPrivacyShield;
     private View btnOpenBin;
     private View btnEmptyReviewAgain;
     private TextView txtLimitedAccess;
@@ -123,6 +133,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private View emptyCheckBadge;
     private ImageView imgEmptyCheck;
     private TextView txtEmptyRecapPill;
+    private TextView txtEmptyFreedPill;
     private TextView txtEmptySubtitle;
     private TextView btnEmptyOpenBin;
     private ImageButton btnKeep;
@@ -134,6 +145,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private boolean hasRequestedPermissionOnce = false;
     private boolean introActive = false;
     private boolean introDismissed = false;
+    private AlbumPickerDialog.Controller activeAlbumDialog;
+    private ItemDetailsDialog.Handle activeDetailsDialog;
+    private boolean sheetSelectionChanged = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -158,6 +172,8 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         }
 
         store = new SwipeStateStore(this);
+        SafeSecurityHelper.cleanupTempCacheFiles(this);
+        SafeSecurityHelper.applyPrivacyFlag(this, store.isPrivacyScreenEnabled());
         session.setWorkspaceMode(workspaceMode);
         loadCachesForWorkspace(workspaceMode);
         session.setActiveBucket(store.getActiveBucketId(workspaceMode));
@@ -204,7 +220,8 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             updateLimitedAccessBanner();
             if (!isLoadingWorkspace && session.getRemainingCount() == 0 && session.getBinCount() == 0) {
                 loadWorkspaceAsync();
-            } else {
+            } else if ((activeAlbumDialog == null || !activeAlbumDialog.isShowing())
+                    && (activeDetailsDialog == null || !activeDetailsDialog.isShowing())) {
                 deckView.resumeTopVideo();
             }
         } else if (!introActive) {
@@ -221,6 +238,14 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (activeAlbumDialog != null) {
+            activeAlbumDialog.dismissImmediate();
+            activeAlbumDialog = null;
+        }
+        if (activeDetailsDialog != null) {
+            activeDetailsDialog.dismissImmediate();
+            activeDetailsDialog = null;
+        }
         if (adaptiveColorAnimator != null) {
             adaptiveColorAnimator.cancel();
         }
@@ -232,16 +257,29 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
     private void bindViews() {
         rootContainer = findViewById(R.id.root_container);
+        ambientFrostedBackdrop = findViewById(R.id.ambient_frosted_backdrop);
         ambientGlowLeft = findViewById(R.id.ambient_glow_left);
         ambientAdaptiveGlow = findViewById(R.id.ambient_adaptive_glow);
         adaptiveGlowDrawable = new GradientDrawable();
         adaptiveGlowDrawable.setShape(GradientDrawable.OVAL);
-        adaptiveGlowDrawable.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        adaptiveGlowDrawable.setGradientRadius(200f * getResources().getDisplayMetrics().density);
         adaptiveGlowDrawable.setColors(new int[]{Color.TRANSPARENT, Color.TRANSPARENT});
         ambientAdaptiveGlow.setBackground(adaptiveGlowDrawable);
         mainContent = findViewById(R.id.main_content);
         topBar = findViewById(R.id.top_bar);
+        headerProgressTrack = findViewById(R.id.header_progress_track);
+        headerProgressFill = findViewById(R.id.header_progress_fill);
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setShape(GradientDrawable.RECTANGLE);
+        trackBg.setCornerRadius(3f * getResources().getDisplayMetrics().density);
+        trackBg.setColor(Color.argb(255, 36, 35, 41));
+        headerProgressTrack.setBackground(trackBg);
+        headerProgressTrack.setClipToOutline(true);
+        headerProgressDrawable = new GradientDrawable();
+        headerProgressDrawable.setShape(GradientDrawable.RECTANGLE);
+        headerProgressDrawable.setCornerRadius(3f * getResources().getDisplayMetrics().density);
+        headerProgressDrawable.setColor(getColor(R.color.accent_violet));
+        headerProgressFill.setBackground(headerProgressDrawable);
+        headerProgressFill.setPivotX(0f);
         stageContainer = findViewById(R.id.stage_container);
         edgeGlowLeft = findViewById(R.id.edge_glow_left);
         edgeGlowRight = findViewById(R.id.edge_glow_right);
@@ -256,6 +294,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         icVideoSound = findViewById(R.id.ic_video_sound);
         txtVideoSound = findViewById(R.id.txt_video_sound);
         bottomActions = findViewById(R.id.bottom_actions);
+        bottomDockCapsule = findViewById(R.id.bottom_dock_capsule);
         txtLimitedAccess = findViewById(R.id.txt_limited_access);
         txtBlurScanStatus = findViewById(R.id.txt_blur_scan_status);
 
@@ -270,6 +309,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         emptyCheckBadge = findViewById(R.id.empty_check_badge);
         imgEmptyCheck = findViewById(R.id.img_empty_check);
         txtEmptyRecapPill = findViewById(R.id.txt_empty_recap_pill);
+        txtEmptyFreedPill = findViewById(R.id.txt_empty_freed_pill);
         txtEmptySubtitle = findViewById(R.id.txt_empty_subtitle);
         btnEmptyOpenBin = findViewById(R.id.btn_empty_open_bin);
         btnKeep = findViewById(R.id.btn_action_keep);
@@ -277,35 +317,37 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         btnDelete = findViewById(R.id.btn_action_delete);
 
         btnAlbumPicker = findViewById(R.id.btn_album_picker);
+        btnPrivacyShield = findViewById(R.id.btn_privacy_shield);
         btnOpenBin = findViewById(R.id.btn_open_bin);
         btnEmptyReviewAgain = findViewById(R.id.btn_empty_review_again);
 
         GlassEffectHelper.attachLiquidPress(btnAlbumPicker);
+        GlassEffectHelper.attachMorphingPress(btnPrivacyShield, 12f, 9f);
         GlassEffectHelper.attachLiquidPress(btnOpenBin);
         GlassEffectHelper.attachLiquidPress(btnVideoSound);
         GlassEffectHelper.attachLiquidPress(btnCompareHold);
         GlassEffectHelper.attachLiquidPress(btnGrantPermission);
         GlassEffectHelper.attachLiquidPress(btnEmptyOpenBin);
         GlassEffectHelper.attachLiquidPress(btnEmptyReviewAgain);
-        GlassEffectHelper.attachLiquidPress(btnKeep);
-        GlassEffectHelper.attachLiquidPress(btnUndo);
-        GlassEffectHelper.attachLiquidPress(btnDelete);
+        GlassEffectHelper.attachMorphingPress(btnKeep, 14f, 10f);
+        GlassEffectHelper.attachMorphingPress(btnUndo, 14f, 10f);
+        GlassEffectHelper.attachMorphingPress(btnDelete, 14f, 10f);
 
-        GlassEffectHelper.applyDarkGloss(btnAlbumPicker, 22f, Color.WHITE, true);
-        GlassEffectHelper.applyTintedDarkGloss(btnOpenBin, 22f, getColor(R.color.delete_coral), true);
-        GlassEffectHelper.applyDarkGloss(txtLimitedAccess, 16f, Color.WHITE, true);
-        GlassEffectHelper.applyTintedDarkGloss(txtEmptyRecapPill, 18f, getColor(R.color.keep_emerald), false);
-        GlassEffectHelper.applyTintedDarkGloss(btnCompareHold, 20f, getColor(R.color.keep_emerald), true);
-        GlassEffectHelper.applyDarkGloss(btnVideoSound, 20f, getColor(R.color.accent_cyan), true);
-        GlassEffectHelper.applyGemCtaGloss(btnGrantPermission, 28f, getColor(R.color.keep_emerald));
-        GlassEffectHelper.applyGemCtaGloss(btnEmptyOpenBin, 28f, getColor(R.color.delete_coral));
-        GlassEffectHelper.applyDarkGloss(btnEmptyReviewAgain, 28f, Color.WHITE, true);
-        GlassEffectHelper.applyOvalOrbGloss(btnKeep, getColor(R.color.keep_emerald), true);
-        GlassEffectHelper.applyOvalOrbGloss(btnUndo, Color.WHITE, false);
-        GlassEffectHelper.applyOvalOrbGloss(btnDelete, getColor(R.color.delete_coral), true);
-
-        GlassEffectHelper.startAmbientFloat(ambientGlowLeft, 14f, 12f, 6400L);
-        GlassEffectHelper.startAmbientFloat(findViewById(R.id.ambient_glow_right), -14f, -10f, 7600L);
+        GlassEffectHelper.applyDarkGloss(btnAlbumPicker, 14f, Color.WHITE, true);
+        GlassEffectHelper.applyTintedDarkGloss(btnOpenBin, 14f, getColor(R.color.delete_coral), true);
+        GlassEffectHelper.applyDarkGloss(txtLimitedAccess, 10f, Color.WHITE, true);
+        GlassEffectHelper.applyTintedDarkGloss(txtEmptyRecapPill, 10f, getColor(R.color.keep_emerald), false);
+        GlassEffectHelper.applyTintedDarkGloss(txtEmptyFreedPill, 10f, getColor(R.color.accent_violet), false);
+        GlassEffectHelper.applyTintedDarkGloss(btnCompareHold, 12f, getColor(R.color.keep_emerald), true);
+        GlassEffectHelper.applyDarkGloss(btnVideoSound, 12f, getColor(R.color.accent_cyan), true);
+        GlassEffectHelper.applyGemCtaGloss(btnGrantPermission, 14f, getColor(R.color.accent_violet));
+        GlassEffectHelper.applyGemCtaGloss(btnEmptyOpenBin, 12f, getColor(R.color.delete_coral));
+        GlassEffectHelper.applyDarkGloss(btnEmptyReviewAgain, 12f, Color.WHITE, true);
+        GlassEffectHelper.applyDarkGloss(bottomDockCapsule, 18f, 0, false);
+        GlassEffectHelper.applyActionWellMatte(btnKeep, 14f, getColor(R.color.keep_emerald), true);
+        GlassEffectHelper.applyActionWellMatte(btnUndo, 14f, Color.WHITE, false);
+        GlassEffectHelper.applyActionWellMatte(btnDelete, 14f, getColor(R.color.delete_coral), true);
+        syncPrivacyShieldButton();
 
         deckView.setListener(this);
         deckView.setVideoMuted(videoMuted);
@@ -345,7 +387,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         int maxHeaderW = getResources().getDimensionPixelSize(R.dimen.header_max_width);
         int maxDeckW = getResources().getDimensionPixelSize(R.dimen.deck_max_width);
         int stagePad = getResources().getDimensionPixelSize(R.dimen.stage_horizontal_padding);
+        int hMargin = Math.round(20f * getResources().getDisplayMetrics().density);
         GlassEffectHelper.applyResponsiveMaxWidth(topBar, maxHeaderW, 0);
+        GlassEffectHelper.applyResponsiveMaxWidth(headerProgressTrack, maxHeaderW, hMargin);
         GlassEffectHelper.applyResponsiveMaxWidth(deckView, maxDeckW, stagePad);
         GlassEffectHelper.applyResponsiveMaxWidth(permissionView, maxDeckW, stagePad);
         GlassEffectHelper.applyResponsiveMaxWidth(emptyView, maxDeckW, stagePad);
@@ -453,8 +497,13 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         txtLimitedAccess.setOnClickListener(v -> requestWorkspaceAccess());
 
         findViewById(R.id.btn_album_picker).setOnClickListener(v -> {
+            if (activeAlbumDialog != null && activeAlbumDialog.isShowing()) {
+                return;
+            }
+            deckView.pauseTopVideo();
+            sheetSelectionChanged = false;
             List<AlbumBucket> buckets = session.buildAlbumBuckets();
-            AlbumPickerDialog.show(
+            activeAlbumDialog = AlbumPickerDialog.show(
                     this,
                     mainContent,
                     workspaceMode,
@@ -462,22 +511,36 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                     buckets,
                     session.getActiveBucketId(),
                     session.getSortMode(),
+                    hasWorkspaceAccess(workspaceMode),
+                    store.isPrivacyScreenEnabled(),
                     new AlbumPickerDialog.Listener() {
                         @Override
                         public void onWorkspaceSelected(WorkspaceMode workspace) {
-                            switchWorkspace(workspace);
+                            sheetSelectionChanged = true;
+                            switchWorkspace(workspace, true);
+                            syncOpenAlbumSheet(hasWorkspaceAccess(workspaceMode));
                         }
 
                         @Override
                         public void onDocTypeSelected(SwipeSession.DocTypeFilter docTypeFilter) {
+                            sheetSelectionChanged = true;
                             session.setDocTypeFilter(docTypeFilter);
                             store.setDocTypeFilter(docTypeFilter);
+                            if (!isLoadingWorkspace) {
+                                List<AlbumBucket> updatedBuckets = session.buildAlbumBuckets();
+                                if (!containsBucket(updatedBuckets, session.getActiveBucketId())) {
+                                    session.setActiveBucket(AlbumBucket.ALL_ID);
+                                    store.setActiveBucketId(workspaceMode, AlbumBucket.ALL_ID);
+                                }
+                            }
                             refreshDeckAndUi();
                             maybeStartBlurScanIfNeeded();
+                            syncOpenAlbumSheet(isLoadingWorkspace);
                         }
 
                         @Override
                         public void onAlbumSelected(AlbumBucket bucket) {
+                            sheetSelectionChanged = true;
                             session.setActiveBucket(bucket.id);
                             store.setActiveBucketId(workspaceMode, bucket.id);
                             refreshDeckAndUi();
@@ -486,6 +549,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
                         @Override
                         public void onSortModeSelected(SwipeSession.SortMode sortMode) {
+                            sheetSelectionChanged = true;
                             session.setSortMode(sortMode);
                             store.setSortMode(workspaceMode, session.getSortMode());
                             refreshDeckAndUi();
@@ -494,10 +558,34 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
                         @Override
                         public void onResetKeptRequested() {
+                            sheetSelectionChanged = true;
                             session.resetKeptForActiveBucket();
                             saveActiveSessionState();
                             refreshDeckAndUi();
                             maybeStartBlurScanIfNeeded();
+                            Toast.makeText(MainActivity.this, R.string.reset_kept_done, Toast.LENGTH_SHORT).show();
+                            syncOpenAlbumSheet(isLoadingWorkspace);
+                        }
+
+                        @Override
+                        public void onRequestPermissionRequested() {
+                            if (!hasWorkspaceAccess(workspaceMode)) {
+                                requestWorkspaceAccess();
+                            }
+                        }
+
+                        @Override
+                        public void onSheetDismissed() {
+                            activeAlbumDialog = null;
+                            if (!hasWorkspaceAccess(workspaceMode)) {
+                                showPermissionState();
+                                requestWorkspaceAccess();
+                                return;
+                            }
+                            deckView.resumeTopVideo();
+                            if (sheetSelectionChanged && !isLoadingWorkspace) {
+                                playDeckRevealAnimation();
+                            }
                         }
                     });
         });
@@ -529,6 +617,17 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             }
         });
 
+        btnPrivacyShield.setOnClickListener(v -> {
+            boolean next = !store.isPrivacyScreenEnabled();
+            store.setPrivacyScreenEnabled(next);
+            SafeSecurityHelper.applyPrivacyFlag(this, next);
+            syncPrivacyShieldButton();
+            Toast.makeText(
+                    this,
+                    next ? R.string.privacy_shield_enabled : R.string.privacy_shield_disabled,
+                    Toast.LENGTH_SHORT).show();
+        });
+
         View.OnClickListener openBinAction = v -> {
             deckView.pauseTopVideo();
             Intent intent = new Intent(this, BinActivity.class);
@@ -550,7 +649,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         btnUndo.setOnClickListener(v -> performUndo());
     }
 
-    private void switchWorkspace(WorkspaceMode target) {
+    private void switchWorkspace(WorkspaceMode target, boolean deferPermissionPrompt) {
         if (target == null || target == workspaceMode) {
             return;
         }
@@ -567,6 +666,21 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         session.setDocTypeFilter(store.getDocTypeFilter());
 
         updateWorkspaceChrome();
+        if (!deferPermissionPrompt) {
+            playDeckRevealAnimation();
+        }
+
+        if (hasWorkspaceAccess(workspaceMode)) {
+            loadWorkspaceAsync();
+        } else {
+            showPermissionState();
+            if (!deferPermissionPrompt) {
+                requestWorkspaceAccess();
+            }
+        }
+    }
+
+    private void playDeckRevealAnimation() {
         stageContainer.setAlpha(0f);
         stageContainer.setScaleX(0.94f);
         stageContainer.setScaleY(0.94f);
@@ -576,13 +690,18 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                 .setInterpolator(new DecelerateInterpolator(1.5f))
                 .start();
         GlassEffectHelper.animateSpringScale(stageContainer, 1f, 0.78f, 420f);
+    }
 
-        if (hasWorkspaceAccess(workspaceMode)) {
-            loadWorkspaceAsync();
-        } else {
-            showPermissionState();
-            requestWorkspaceAccess();
+    private boolean containsBucket(List<AlbumBucket> buckets, String bucketId) {
+        if (bucketId == null || AlbumBucket.ALL_ID.equals(bucketId)) {
+            return true;
         }
+        for (AlbumBucket bucket : buckets) {
+            if (bucketId.equals(bucket.id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void loadCachesForWorkspace(WorkspaceMode mode) {
@@ -602,7 +721,6 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         if (workspaceMode == WorkspaceMode.VIDEOS) {
             activeAccent = getColor(R.color.accent_cyan);
             headerIconRes = R.drawable.ic_video;
-            ambientGlowLeft.setBackgroundResource(R.drawable.bg_glow_cyan);
             imgPermIcon.setImageResource(R.drawable.ic_video);
             imgPermIcon.setColorFilter(activeAccent);
             txtPermTitle.setText(R.string.perm_videos_title);
@@ -611,21 +729,27 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         } else if (workspaceMode == WorkspaceMode.DOCUMENTS) {
             activeAccent = getColor(R.color.accent_amber);
             headerIconRes = R.drawable.ic_document;
-            ambientGlowLeft.setBackgroundResource(R.drawable.bg_glow_amber);
             imgPermIcon.setImageResource(R.drawable.ic_document);
             imgPermIcon.setColorFilter(activeAccent);
             txtPermTitle.setText(R.string.perm_docs_title);
             txtPermSubtitle.setText(R.string.perm_docs_subtitle);
             btnGrantPermission.setText(R.string.perm_docs_grant);
         } else {
-            activeAccent = getColor(R.color.keep_emerald);
+            activeAccent = getColor(R.color.accent_violet);
             headerIconRes = R.drawable.ic_folder;
-            ambientGlowLeft.setBackgroundResource(R.drawable.bg_glow_emerald);
             imgPermIcon.setImageResource(R.drawable.ic_photo_empty);
             imgPermIcon.setColorFilter(activeAccent);
             txtPermTitle.setText(R.string.perm_title);
             txtPermSubtitle.setText(R.string.perm_subtitle);
             btnGrantPermission.setText(R.string.perm_grant);
+        }
+
+        View permBadge = findViewById(R.id.perm_icon_badge);
+        if (permBadge != null) {
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setCornerRadius(26f * getResources().getDisplayMetrics().density);
+            badgeBg.setColor(Color.argb(38, Color.red(activeAccent), Color.green(activeAccent), Color.blue(activeAccent)));
+            permBadge.setBackground(badgeBg);
         }
 
         if (icWorkspaceHeader.isLaidOut()) {
@@ -644,16 +768,34 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                                 .start();
                     })
                     .start();
-            btnAlbumPicker.post(() -> GlassEffectHelper.triggerGlossGleam(btnAlbumPicker));
         } else {
             icWorkspaceHeader.setImageResource(headerIconRes);
             icWorkspaceHeader.setColorFilter(activeAccent);
         }
 
-        GlassEffectHelper.applyDarkGloss(btnAlbumPicker, 22f, activeAccent, true);
-        GlassEffectHelper.applyGemCtaGloss(btnGrantPermission, 28f, activeAccent);
+        if (headerProgressDrawable != null) {
+            headerProgressDrawable.setColor(activeAccent);
+        }
+        GlassEffectHelper.applyDarkGloss(btnAlbumPicker, 14f, activeAccent, true);
+        GlassEffectHelper.applyGemCtaGloss(btnGrantPermission, 14f, activeAccent);
+        syncPrivacyShieldButton();
         syncVideoSoundButton();
         updateHeaderAndButtons();
+    }
+
+    private void syncPrivacyShieldButton() {
+        if (btnPrivacyShield == null) {
+            return;
+        }
+        boolean secured = store != null && store.isPrivacyScreenEnabled();
+        if (secured) {
+            int violet = getColor(R.color.accent_violet);
+            GlassEffectHelper.applyTintedDarkGloss(btnPrivacyShield, 12f, violet, true);
+            btnPrivacyShield.setColorFilter(violet);
+        } else {
+            GlassEffectHelper.applyDarkGloss(btnPrivacyShield, 12f, Color.WHITE, true);
+            btnPrivacyShield.setColorFilter(getColor(R.color.text_muted));
+        }
     }
 
     private void syncVideoSoundButton() {
@@ -784,6 +926,28 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     }
 
     @Override
+    public void onCardSwipeUp(PhotoItem photo) {
+        if (photo == null || (activeDetailsDialog != null && activeDetailsDialog.isShowing())) {
+            return;
+        }
+        deckView.pauseTopVideo();
+        activeDetailsDialog = ItemDetailsDialog.show(
+                this,
+                ioExecutor,
+                mainHandler,
+                workspaceMode,
+                photo,
+                store.isPrivacyScreenEnabled(),
+                () -> onCardTapped(photo),
+                () -> {
+                    activeDetailsDialog = null;
+                    if (activeAlbumDialog == null || !activeAlbumDialog.isShowing()) {
+                        deckView.resumeTopVideo();
+                    }
+                });
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if ((requestCode == REQ_OPEN_BIN || requestCode == REQ_DOC_ALL_FILES)
@@ -806,6 +970,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
             if (!shouldShowWorkspaceRationale()) {
                 btnGrantPermission.setText(R.string.perm_settings);
             }
+            syncOpenAlbumSheet(false);
         }
     }
 
@@ -837,11 +1002,35 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                 isLoadingWorkspace = false;
                 loadingSpinner.setVisibility(View.GONE);
                 session.loadState(items, savedBin, savedKept);
+                List<AlbumBucket> loadedBuckets = session.buildAlbumBuckets();
+                if (!containsBucket(loadedBuckets, session.getActiveBucketId())) {
+                    session.setActiveBucket(AlbumBucket.ALL_ID);
+                    store.setActiveBucketId(workspaceMode, AlbumBucket.ALL_ID);
+                }
                 saveActiveSessionState();
                 refreshDeckAndUi();
                 maybeStartBlurScanIfNeeded();
+                syncOpenAlbumSheet(false);
             });
         });
+    }
+
+    private void syncOpenAlbumSheet(boolean isLoading) {
+        if (activeAlbumDialog == null || !activeAlbumDialog.isShowing()) {
+            return;
+        }
+        boolean access = hasWorkspaceAccess(workspaceMode);
+        List<AlbumBucket> buckets = (access && !isLoading)
+                ? session.buildAlbumBuckets()
+                : Collections.emptyList();
+        activeAlbumDialog.updateState(
+                workspaceMode,
+                session.getDocTypeFilter(),
+                buckets,
+                session.getActiveBucketId(),
+                session.getSortMode(),
+                access,
+                access && isLoading);
     }
 
     private void maybeStartBlurScanIfNeeded() {
@@ -1041,6 +1230,10 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     private void refreshDeckAndUi() {
         List<PhotoItem> initial = session.peekUpcoming(PREFETCH_LOOKAHEAD);
         deckView.setCards(initial);
+        if ((activeAlbumDialog != null && activeAlbumDialog.isShowing())
+                || (activeDetailsDialog != null && activeDetailsDialog.isShowing())) {
+            deckView.pauseTopVideo();
+        }
         PhotoBitmapLoader.getInstance().prefetch(this, initial, deckView.getDecodeMaxEdgePx());
         updateHeaderAndButtons();
         resetDragFeedback();
@@ -1048,31 +1241,8 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
     }
 
     private void updateAdaptiveBackdropForTopCard() {
-        PhotoItem top = session.currentCard();
-        if (top == null || !hasWorkspaceAccess(workspaceMode)) {
-            fadeOutAdaptiveGlow();
-            return;
-        }
-        if (top.isDocument() && !top.isPdf()) {
-            int docColor = DocStyleHelper.resolve(this, top).accentColor;
-            animateAdaptiveGlowTo(docColor);
-            return;
-        }
-        final long targetId = top.id;
-        final WorkspaceMode targetMode = top.mediaType;
-        PhotoBitmapLoader.getInstance().loadDominantColorAsync(
-                this, top, deckView.getDecodeMaxEdgePx(), sampled -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    PhotoItem current = session.currentCard();
-                    if (current == null || current.id != targetId || current.mediaType != targetMode) {
-                        return;
-                    }
-                    if (sampled != 0) {
-                        animateAdaptiveGlowTo(sampled);
-                    } else {
-                        fadeOutAdaptiveGlow();
-                    }
-                });
+        // PdfReaderPro clean Material 3 style keeps calm solid #0A0A0F behind the deck.
+        fadeOutAdaptiveGlow();
     }
 
     private void animateAdaptiveGlowTo(int targetRgb) {
@@ -1082,7 +1252,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         int start = currentAdaptiveColor != 0
                 ? currentAdaptiveColor
                 : Color.argb(0, Color.red(targetRgb), Color.green(targetRgb), Color.blue(targetRgb));
-        int end = Color.argb(58, Color.red(targetRgb), Color.green(targetRgb), Color.blue(targetRgb));
+        int end = Color.argb(66, Color.red(targetRgb), Color.green(targetRgb), Color.blue(targetRgb));
         if (ambientAdaptiveGlow.getAlpha() < 0.05f) {
             ambientAdaptiveGlow.animate().alpha(1f).setDuration(300L).start();
         }
@@ -1105,6 +1275,23 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         }
         currentAdaptiveColor = 0;
         ambientAdaptiveGlow.animate().alpha(0f).setDuration(240L).start();
+        fadeOutFrostedBackdropBitmap();
+    }
+
+    private void fadeOutFrostedBackdropBitmap() {
+        if (ambientFrostedBackdrop == null) {
+            return;
+        }
+        ambientFrostedBackdrop.animate().cancel();
+        ambientFrostedBackdrop.animate()
+                .alpha(0f)
+                .setDuration(220L)
+                .withEndAction(() -> {
+                    if (ambientFrostedBackdrop != null && ambientFrostedBackdrop.getAlpha() < 0.02f) {
+                        ambientFrostedBackdrop.setImageDrawable(null);
+                    }
+                })
+                .start();
     }
 
     private void updateHeaderAndButtons() {
@@ -1115,6 +1302,20 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
 
         int remaining = session.getRemainingCount();
         txtRemainingCount.setText(remaining > 0 ? ("· " + remaining) : "");
+
+        int totalInBucket = session.getActiveBucketTotalCount();
+        if (totalInBucket > 0 && hasWorkspaceAccess(workspaceMode)) {
+            int reviewed = session.getActiveBucketReviewedCount();
+            float frac = Math.max(0f, Math.min(1f, reviewed / (float) totalInBucket));
+            headerProgressTrack.setVisibility(View.VISIBLE);
+            headerProgressFill.animate()
+                    .scaleX(frac)
+                    .setDuration(240L)
+                    .setInterpolator(new DecelerateInterpolator(1.5f))
+                    .start();
+        } else {
+            headerProgressTrack.setVisibility(View.GONE);
+        }
 
         int binCount = session.getBinCount();
         txtBinBadge.setText(binCount > 0 ? (getString(R.string.bin_label) + " (" + binCount + ")") : getString(R.string.bin_label));
@@ -1144,6 +1345,17 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                 txtEmptyRecapPill.setVisibility(View.VISIBLE);
             } else {
                 txtEmptyRecapPill.setVisibility(View.GONE);
+            }
+
+            long totalFreed = store.getTotalBytesFreed();
+            if (totalFreed > 0L) {
+                txtEmptyFreedPill.setText(getString(
+                        R.string.lifetime_freed_stat,
+                        FormatUtils.formatBytes(totalFreed),
+                        store.getTotalItemsDeleted()));
+                txtEmptyFreedPill.setVisibility(View.VISIBLE);
+            } else {
+                txtEmptyFreedPill.setVisibility(View.GONE);
             }
 
             if (binCount > 0) {
@@ -1207,10 +1419,6 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                 return getString(R.string.doc_type_office);
             case APK:
                 return getString(R.string.doc_type_apk);
-            case ARCHIVE:
-                return getString(R.string.doc_type_archive);
-            case TEXT:
-                return getString(R.string.doc_type_text);
             case ALL:
             default:
                 return getString(R.string.all_documents);
@@ -1262,7 +1470,9 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
         btnVideoSound.setVisibility(View.GONE);
         txtLimitedAccess.setVisibility(View.GONE);
         txtBlurScanStatus.setVisibility(View.GONE);
+        headerProgressTrack.setVisibility(View.GONE);
         permissionView.setVisibility(View.VISIBLE);
+        fadeOutAdaptiveGlow();
     }
 
     private void updateLimitedAccessBanner() {

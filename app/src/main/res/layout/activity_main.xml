@@ -5,36 +5,41 @@
     android:layout_height="match_parent"
     android:background="@color/bg_obsidian">
 
-    <!-- Subtle dark atmospheric tint behind workspace (kept restrained so pills stay sharp) -->
+    <!-- Disabled ambient backdrop washes for PdfReaderPro calm solid #0A0A0F Material 3 clarity -->
+    <ImageView
+        android:id="@+id/ambient_frosted_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/ambient_frosted_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <View
         android:id="@+id/ambient_glow_left"
-        android:layout_width="340dp"
-        android:layout_height="340dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="-120dp"
-        android:layout_marginBottom="-110dp"
-        android:alpha="0.40"
-        android:background="@drawable/bg_glow_emerald" />
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
     <View
         android:id="@+id/ambient_glow_right"
-        android:layout_width="340dp"
-        android:layout_height="340dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="-120dp"
-        android:layout_marginEnd="-120dp"
-        android:alpha="0.38"
-        android:background="@drawable/bg_glow_coral" />
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
-    <!-- Subtle adaptive backdrop color sampled from the active card -->
     <View
         android:id="@+id/ambient_adaptive_glow"
-        android:layout_width="420dp"
-        android:layout_height="420dp"
-        android:layout_gravity="center"
-        android:alpha="0" />
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
-    <!-- Reactive left/right edge glows synchronized with card drag -->
+    <!-- Reactive left/right edge cues synchronized strictly with active card drag -->
     <View
         android:id="@+id/edge_glow_left"
         android:layout_width="140dp"
@@ -59,13 +64,12 @@
         android:clipToPadding="false"
         android:orientation="vertical">
 
-        <!-- Sleek Liquid Glass top header bar (clean 2-pill layout, centered on tablets) -->
+        <!-- Clean Material 3 top header bar modeled after PdfReaderPro CollapsingHomeHeader -->
         <LinearLayout
             android:id="@+id/top_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:elevation="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="16dp"
@@ -76,12 +80,12 @@
             <LinearLayout
                 android:id="@+id/btn_album_picker"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
+                android:layout_height="42dp"
                 android:background="@drawable/bg_pill_dark"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="13dp"
-                android:paddingEnd="12dp">
+                android:paddingStart="12dp"
+                android:paddingEnd="10dp">
 
                 <ImageView
                     android:id="@+id/ic_workspace_header"
@@ -90,7 +94,7 @@
                     android:layout_marginEnd="8dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_folder"
-                    android:tint="@color/keep_emerald" />
+                    android:tint="@color/accent_violet" />
 
                 <TextView
                     android:id="@+id/txt_album_title"
@@ -109,12 +113,13 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12.5sp" />
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
                     android:layout_marginStart="4dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_down"
@@ -126,35 +131,67 @@
                 android:layout_height="0dp"
                 android:layout_weight="1" />
 
+            <ImageButton
+                android:id="@+id/btn_privacy_shield"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_pill_dark"
+                android:contentDescription="@string/privacy_shield_desc"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_shield"
+                android:tint="@color/text_muted" />
+
             <LinearLayout
                 android:id="@+id/btn_open_bin"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:minWidth="88dp"
+                android:layout_height="42dp"
+                android:minWidth="82dp"
                 android:background="@drawable/bg_pill_bin"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingStart="15dp"
-                android:paddingEnd="15dp">
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_trash"
-                    android:tint="#FF7A88" />
+                    android:tint="@color/delete_coral" />
 
                 <TextView
                     android:id="@+id/txt_bin_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
+                    android:fontFeatureSettings="tnum"
                     android:text="@string/bin_label"
-                    android:textColor="#FF8593"
-                    android:textSize="14sp"
+                    android:textColor="@color/delete_coral"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Material 3 slim session progress bar (animates smoothly with sorting progress) -->
+        <FrameLayout
+            android:id="@+id/header_progress_track"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginStart="20dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="4dp"
+            android:background="#12FFFFFF"
+            android:visibility="gone">
+
+            <View
+                android:id="@+id/header_progress_fill"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleX="0" />
+        </FrameLayout>
 
         <!-- Limited photo/video access notice (Android 14+ partial access) -->
         <TextView
@@ -211,7 +248,7 @@
                 android:clipChildren="false"
                 android:clipToPadding="false" />
 
-            <!-- Open Glass Permission View (no bulky outer card frame) -->
+            <!-- Clean Material 3 EmptyState / Permission screen modeled after PdfReaderPro -->
             <LinearLayout
                 android:id="@+id/view_permission"
                 android:layout_width="match_parent"
@@ -219,52 +256,42 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="28dp"
+                android:padding="32dp"
                 android:visibility="gone">
 
                 <FrameLayout
-                    android:layout_width="132dp"
-                    android:layout_height="132dp">
+                    android:id="@+id/perm_icon_badge"
+                    android:layout_width="92dp"
+                    android:layout_height="92dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_icon_badge_emerald">
 
-                    <View
-                        android:layout_width="132dp"
-                        android:layout_height="132dp"
-                        android:background="@drawable/bg_glow_emerald" />
-
-                    <FrameLayout
-                        android:id="@+id/perm_icon_badge"
-                        android:layout_width="86dp"
-                        android:layout_height="86dp"
+                    <ImageView
+                        android:id="@+id/img_perm_icon"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:layout_gravity="center"
-                        android:background="@drawable/bg_icon_badge_emerald">
-
-                        <ImageView
-                            android:id="@+id/img_perm_icon"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_photo_empty"
-                            android:tint="@color/keep_emerald" />
-                    </FrameLayout>
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_photo_empty"
+                        android:tint="@color/accent_violet" />
                 </FrameLayout>
 
                 <TextView
                     android:id="@+id/txt_perm_title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="22dp"
                     android:gravity="center"
                     android:text="@string/perm_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="23sp"
+                    android:textSize="21sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/txt_perm_subtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center"
                     android:lineSpacingExtra="4dp"
                     android:text="@string/perm_subtitle"
@@ -274,27 +301,27 @@
                 <TextView
                     android:id="@+id/btn_grant_permission"
                     android:layout_width="match_parent"
-                    android:layout_height="54dp"
+                    android:layout_height="50dp"
                     android:layout_marginTop="28dp"
                     android:background="@drawable/bg_cta_primary"
                     android:gravity="center"
                     android:text="@string/perm_grant"
                     android:textColor="@android:color/white"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <com.swipeclean.gallery.ui.ShimmerTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
-                    android:letterSpacing="0.05"
+                    android:layout_marginTop="22dp"
+                    android:letterSpacing="0.04"
                     android:text="@string/developer_welcome_credit"
                     android:textColor="@color/text_muted"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Open Glass Empty View (no bulky outer card frame) -->
+            <!-- Clean Material 3 Empty View modeled after PdfReaderPro EmptyState -->
             <LinearLayout
                 android:id="@+id/view_empty"
                 android:layout_width="match_parent"
@@ -302,42 +329,32 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="28dp"
+                android:padding="32dp"
                 android:visibility="gone">
 
                 <FrameLayout
-                    android:layout_width="132dp"
-                    android:layout_height="132dp">
+                    android:id="@+id/empty_check_badge"
+                    android:layout_width="92dp"
+                    android:layout_height="92dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_icon_badge_emerald">
 
-                    <View
-                        android:layout_width="132dp"
-                        android:layout_height="132dp"
-                        android:background="@drawable/bg_glow_emerald" />
-
-                    <FrameLayout
-                        android:id="@+id/empty_check_badge"
-                        android:layout_width="84dp"
-                        android:layout_height="84dp"
+                    <ImageView
+                        android:id="@+id/img_empty_check"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
                         android:layout_gravity="center"
-                        android:background="@drawable/bg_icon_badge_emerald">
-
-                        <ImageView
-                            android:id="@+id/img_empty_check"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@null"
-                            android:src="@drawable/avd_check_draw" />
-                    </FrameLayout>
+                        android:contentDescription="@null"
+                        android:src="@drawable/avd_check_draw" />
                 </FrameLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="22dp"
                     android:text="@string/empty_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="23sp"
+                    android:textSize="21sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -357,9 +374,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:background="@drawable/bg_pill_dark"
-                    android:paddingStart="14dp"
+                    android:paddingStart="12dp"
                     android:paddingTop="6dp"
-                    android:paddingEnd="14dp"
+                    android:paddingEnd="12dp"
                     android:paddingBottom="6dp"
                     android:textColor="@color/keep_emerald"
                     android:textSize="12sp"
@@ -367,9 +384,25 @@
                     android:visibility="gone" />
 
                 <TextView
+                    android:id="@+id/txt_empty_freed_pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_pill_dark"
+                    android:fontFeatureSettings="tnum"
+                    android:paddingStart="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="6dp"
+                    android:textColor="@color/accent_violet"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/btn_empty_open_bin"
                     android:layout_width="match_parent"
-                    android:layout_height="54dp"
+                    android:layout_height="50dp"
                     android:layout_marginTop="26dp"
                     android:background="@drawable/bg_cta_delete"
                     android:gravity="center"
@@ -382,19 +415,19 @@
                 <TextView
                     android:id="@+id/btn_empty_review_again"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
                     android:background="@drawable/bg_cta_secondary"
                     android:gravity="center"
                     android:text="@string/action_review_again"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <com.swipeclean.gallery.ui.ShimmerTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
+                    android:layout_marginTop="22dp"
                     android:letterSpacing="0.04"
                     android:text="@string/developer_credit"
                     android:textColor="@color/text_muted"
@@ -520,113 +553,127 @@
             </LinearLayout>
         </FrameLayout>
 
-        <!-- Open floating Liquid Glass action orbs (no outer container border, zero circle clipping!) -->
-        <LinearLayout
+        <!-- Material 3 Expressive floating smoked matte capsule toolbar -->
+        <FrameLayout
             android:id="@+id/bottom_actions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:elevation="6dp"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:paddingTop="8dp"
-            android:paddingBottom="16dp">
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="14dp">
 
             <LinearLayout
+                android:id="@+id/bottom_dock_capsule"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_glass_dock"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="8dp">
 
-                <ImageButton
-                    android:id="@+id/btn_action_keep"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:background="@drawable/bg_btn_keep"
-                    android:contentDescription="@string/stamp_keep"
-                    android:padding="17dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_keep"
-                    android:tint="#55F2B0" />
-
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/action_keep_short"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center"
+                    android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="28dp"
-                android:layout_marginEnd="28dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:gravity="center"
-                android:orientation="vertical">
+                    <ImageButton
+                        android:id="@+id/btn_action_keep"
+                        android:layout_width="76dp"
+                        android:layout_height="50dp"
+                        android:background="@drawable/bg_btn_keep"
+                        android:contentDescription="@string/stamp_keep"
+                        android:padding="13dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_keep"
+                        android:tint="@color/keep_emerald" />
 
-                <ImageButton
-                    android:id="@+id/btn_action_undo"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="7dp"
-                    android:layout_marginBottom="7dp"
-                    android:background="@drawable/bg_btn_undo"
-                    android:contentDescription="@string/action_undo_short"
-                    android:padding="13dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_restore"
-                    android:tint="@color/text_primary" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/action_keep_short"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/action_undo_short"
-                    android:textColor="@color/text_muted"
-                    android:textSize="11sp" />
-            </LinearLayout>
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center"
+                    android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:gravity="center"
-                android:orientation="vertical">
+                    <ImageButton
+                        android:id="@+id/btn_action_undo"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp"
+                        android:background="@drawable/bg_btn_undo"
+                        android:contentDescription="@string/action_undo_short"
+                        android:padding="13dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_restore"
+                        android:tint="@color/text_primary" />
 
-                <ImageButton
-                    android:id="@+id/btn_action_delete"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:background="@drawable/bg_btn_delete"
-                    android:contentDescription="@string/stamp_delete"
-                    android:padding="17dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_trash"
-                    android:tint="#FF7A88" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/action_undo_short"
+                        android:textColor="@color/text_muted"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:text="@string/action_delete_short"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageButton
+                        android:id="@+id/btn_action_delete"
+                        android:layout_width="76dp"
+                        android:layout_height="50dp"
+                        android:background="@drawable/bg_btn_delete"
+                        android:contentDescription="@string/stamp_delete"
+                        android:padding="13dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_trash"
+                        android:tint="@color/delete_coral" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/action_delete_short"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
+        </FrameLayout>
 
     </LinearLayout>
 
-    <!-- Gentle ~1.7s eye-pleasing brand reveal overlay (Crafted by Abdul Mutallif) -->
+    <!-- Calm clean Material 3 intro reveal (Crafted by Abdul Mutallif) -->
     <FrameLayout
         android:id="@+id/brand_intro_overlay"
         android:layout_width="match_parent"
@@ -639,21 +686,15 @@
 
         <View
             android:id="@+id/intro_glow_emerald"
-            android:layout_width="280dp"
-            android:layout_height="280dp"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_glow_emerald"
-            android:translationX="-56dp"
-            android:translationY="-40dp" />
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:visibility="gone" />
 
         <View
             android:id="@+id/intro_glow_coral"
-            android:layout_width="260dp"
-            android:layout_height="260dp"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_glow_coral"
-            android:translationX="58dp"
-            android:translationY="36dp" />
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="wrap_content"

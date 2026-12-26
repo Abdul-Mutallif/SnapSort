@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <external-path
-        name="external_files"
-        path="." />
+    <!-- Restrict FileProvider strictly to SnapSort's isolated temporary preview cache -->
+    <cache-path
+        name="shared_preview"
+        path="shared_preview/" />
 </paths>

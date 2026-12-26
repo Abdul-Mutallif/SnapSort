@@ -19,6 +19,7 @@ import android.webkit.MimeTypeMap;
 import com.swipeclean.gallery.model.PhotoItem;
 import com.swipeclean.gallery.model.WorkspaceMode;
 import com.swipeclean.gallery.util.FormatUtils;
+import com.swipeclean.gallery.util.SafeSecurityHelper;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -46,11 +47,19 @@ public final class MediaRepository {
     private static final Set<String> SUPPORTED_DOC_EXTS = new HashSet<>();
     static {
         String[] exts = {
-                "pdf", "apk", "zip", "rar", "7z", "tar", "gz",
-                "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
-                "txt", "csv", "log", "md", "json", "xml", "epub"
+                "pdf", "apk",
+                "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub"
         };
         Collections.addAll(SUPPORTED_DOC_EXTS, exts);
+    }
+
+    private static final Set<String> EXCLUDED_DOC_EXTS = new HashSet<>();
+    static {
+        String[] excluded = {
+                "txt", "log", "csv", "md", "json", "xml",
+                "zip", "rar", "7z", "tar", "gz", "bz2"
+        };
+        Collections.addAll(EXCLUDED_DOC_EXTS, excluded);
     }
 
     private MediaRepository() {}
@@ -133,9 +142,9 @@ public final class MediaRepository {
                 items.add(new PhotoItem(
                         id,
                         uriForId(WorkspaceMode.IMAGES, id).toString(),
-                        cursor.getString(nameCol),
+                        SafeSecurityHelper.sanitizeFilename(cursor.getString(nameCol)),
                         cursor.getString(bucketIdCol),
-                        cursor.getString(bucketNameCol),
+                        SafeSecurityHelper.sanitizeDisplayText(cursor.getString(bucketNameCol), 120, false),
                         dateAdded,
                         cursor.getLong(sizeCol),
                         cursor.getInt(orientCol),
@@ -200,9 +209,9 @@ public final class MediaRepository {
                 items.add(new PhotoItem(
                         id,
                         uriForId(WorkspaceMode.VIDEOS, id).toString(),
-                        cursor.getString(nameCol),
+                        SafeSecurityHelper.sanitizeFilename(cursor.getString(nameCol)),
                         cursor.getString(bucketIdCol),
-                        cursor.getString(bucketNameCol),
+                        SafeSecurityHelper.sanitizeDisplayText(cursor.getString(bucketNameCol), 120, false),
                         dateAdded,
                         cursor.getLong(sizeCol),
                         0,
@@ -308,9 +317,9 @@ public final class MediaRepository {
                 out.add(new PhotoItem(
                         stableId,
                         uriStr,
-                        name,
+                        SafeSecurityHelper.sanitizeFilename(name),
                         folderId,
-                        folderName,
+                        SafeSecurityHelper.sanitizeDisplayText(folderName, 120, false),
                         child.lastModified() / 1000L,
                         size,
                         0, 0, 0,
@@ -406,9 +415,9 @@ public final class MediaRepository {
                     out.add(new PhotoItem(
                             stableId,
                             uriStr,
-                            name,
+                            SafeSecurityHelper.sanitizeFilename(name),
                             bucketKey,
-                            node.displayName,
+                            SafeSecurityHelper.sanitizeDisplayText(node.displayName, 120, false),
                             modMillis / 1000L,
                             size,
                             0,
@@ -505,9 +514,11 @@ public final class MediaRepository {
                 out.add(new PhotoItem(
                         rawId,
                         uriForId(WorkspaceMode.DOCUMENTS, rawId).toString(),
-                        name,
+                        SafeSecurityHelper.sanitizeFilename(name),
                         bId != null ? bId : "legacy_docs",
-                        bName != null && !bName.isEmpty() ? bName : "Downloads",
+                        bName != null && !bName.isEmpty()
+                                ? SafeSecurityHelper.sanitizeDisplayText(bName, 120, false)
+                                : "Downloads",
                         date,
                         sizeCol >= 0 ? c.getLong(sizeCol) : 0L,
                         0, 0, 0,
@@ -526,6 +537,9 @@ public final class MediaRepository {
             int dot = displayName.lastIndexOf('.');
             if (dot >= 0 && dot < displayName.length() - 1) {
                 String ext = displayName.substring(dot + 1).toLowerCase(Locale.US);
+                if (EXCLUDED_DOC_EXTS.contains(ext)) {
+                    return false;
+                }
                 if (SUPPORTED_DOC_EXTS.contains(ext)) {
                     return true;
                 }
@@ -535,8 +549,6 @@ public final class MediaRepository {
             String lower = mimeType.toLowerCase(Locale.US);
             return lower.equals("application/pdf")
                     || lower.equals("application/vnd.android.package-archive")
-                    || lower.equals("application/zip")
-                    || lower.startsWith("text/")
                     || lower.contains("officedocument")
                     || lower.contains("msword")
                     || lower.contains("ms-excel")
@@ -549,22 +561,35 @@ public final class MediaRepository {
         if (docItem == null || docItem.contentUri == null || docItem.contentUri.isEmpty()) {
             return "";
         }
+        Uri parsedUri = Uri.parse(docItem.contentUri);
+        if (!SafeSecurityHelper.isSafeMediaUri(context, parsedUri)) {
+            return "";
+        }
         ContentResolver resolver = context.getApplicationContext().getContentResolver();
-        try (InputStream is = resolver.openInputStream(Uri.parse(docItem.contentUri))) {
+        try (InputStream is = resolver.openInputStream(parsedUri)) {
             if (is == null) return "";
-            BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
+            byte[] rawBuf = new byte[8 * 1024];
+            int totalRead = 0;
+            while (totalRead < rawBuf.length) {
+                int r = is.read(rawBuf, totalRead, rawBuf.length - totalRead);
+                if (r <= 0) break;
+                totalRead += r;
+            }
+            if (totalRead <= 0) return "";
+            String sample = new String(rawBuf, 0, totalRead, StandardCharsets.UTF_8);
+            BufferedReader br = new BufferedReader(new java.io.StringReader(sample));
             StringBuilder sb = new StringBuilder();
             String line;
             int lines = 0;
             while (lines < 6 && sb.length() < 320 && (line = br.readLine()) != null) {
-                String trimmed = line.trim();
-                if (!trimmed.isEmpty()) {
+                String clean = SafeSecurityHelper.sanitizeDisplayText(line, 180, false);
+                if (!clean.isEmpty()) {
                     if (sb.length() > 0) sb.append('\n');
-                    sb.append(trimmed);
+                    sb.append(clean);
                     lines++;
                 }
             }
-            return sb.toString();
+            return SafeSecurityHelper.sanitizeDisplayText(sb.toString(), 320, true);
         } catch (Throwable ignored) {
             return "";
         }

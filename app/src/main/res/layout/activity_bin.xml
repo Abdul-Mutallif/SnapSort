@@ -5,26 +5,18 @@
     android:layout_height="match_parent"
     android:background="@color/bg_obsidian">
 
-    <!-- Subtle atmospheric glass edge tints -->
+    <!-- Disabled ambient glow washes for clean PdfReaderPro #0A0A0F Material 3 surface -->
     <View
         android:id="@+id/bin_glow_emerald"
-        android:layout_width="320dp"
-        android:layout_height="320dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="-120dp"
-        android:layout_marginBottom="-100dp"
-        android:alpha="0.35"
-        android:background="@drawable/bg_glow_emerald" />
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
     <View
         android:id="@+id/bin_glow_coral"
-        android:layout_width="340dp"
-        android:layout_height="340dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="-110dp"
-        android:layout_marginEnd="-120dp"
-        android:alpha="0.40"
-        android:background="@drawable/bg_glow_coral" />
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/bin_recycler"
@@ -49,28 +41,18 @@
         android:visibility="gone">
 
         <FrameLayout
-            android:layout_width="128dp"
-            android:layout_height="128dp">
+            android:layout_width="92dp"
+            android:layout_height="92dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_icon_badge_emerald">
 
-            <View
-                android:layout_width="128dp"
-                android:layout_height="128dp"
-                android:background="@drawable/bg_glow_emerald" />
-
-            <FrameLayout
-                android:layout_width="82dp"
-                android:layout_height="82dp"
+            <ImageView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:layout_gravity="center"
-                android:background="@drawable/bg_icon_badge_emerald">
-
-                <ImageView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_keep"
-                    android:tint="@color/keep_emerald" />
-            </FrameLayout>
+                android:contentDescription="@null"
+                android:src="@drawable/ic_keep"
+                android:tint="@color/accent_violet" />
         </FrameLayout>
 
         <TextView
@@ -91,6 +73,22 @@
             android:text="@string/bin_empty_subtitle"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/txt_bin_lifetime_freed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_pill_dark"
+            android:fontFeatureSettings="tnum"
+            android:paddingStart="14dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="7dp"
+            android:textColor="@color/keep_emerald"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <com.swipeclean.gallery.ui.ShimmerTextView
             android:layout_width="wrap_content"
@@ -154,6 +152,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -181,22 +180,22 @@
             android:layout_marginTop="4dp"
             android:layout_marginEnd="14dp"
             android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_pill_dark"
+            android:background="@drawable/bg_bin_summary"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingTop="12dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="12dp">
+            android:paddingStart="16dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="14dp">
 
             <FrameLayout
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:background="@drawable/bg_icon_badge_coral">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_trash"
@@ -206,16 +205,28 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="14dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/txt_bin_summary_hero"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:letterSpacing="-0.02"
+                    android:textColor="@color/text_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/txt_bin_summary_headline"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView

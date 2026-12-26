@@ -6,7 +6,10 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -178,8 +181,139 @@ public final class GlassEffectHelper {
     }
 
     /**
-     * Builds a dark glossy glassmorphism pill/card tinted subtly with workspace accent color,
-     * directional bevel stroke, top-lip crescent gloss, and inner double-refraction ring.
+     * Resolves Material You wallpaper accent color on Android 12+ (API 31+) with clean fallback.
+     * Used selectively on neutral surfaces while keeping Keep/Delete semantic colors crisp.
+     */
+    public static int resolveMaterialYouAccent(Context context, int fallbackColor) {
+        if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return fallbackColor;
+        }
+        try {
+            return context.getColor(android.R.color.system_accent1_200);
+        } catch (Throwable ignored) {
+            return fallbackColor;
+        }
+    }
+
+    /**
+     * Attaches Material 3 Expressive corner-morphing + spring scale feedback to tactile controls.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    public static void attachMorphingPress(View view, float restCornerDp, float pressedCornerDp) {
+        if (view == null) {
+            return;
+        }
+        view.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    animateSpringScale(v, 0.94f, SpringForce.DAMPING_RATIO_NO_BOUNCY, SpringForce.STIFFNESS_HIGH);
+                    animateCornerMorph(v, pressedCornerDp, 120L);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    animateSpringScale(v, 1f, SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY, SpringForce.STIFFNESS_MEDIUM);
+                    animateCornerMorph(v, restCornerDp, 210L);
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+    }
+
+    private static void animateCornerMorph(View view, float targetCornerDp, long durationMs) {
+        GlossGlassDrawable gd = unwrapGlossDrawable(view.getBackground());
+        if (gd == null) {
+            return;
+        }
+        float start = gd.getCornerRadiusDp();
+        if (Math.abs(start - targetCornerDp) < 0.25f) {
+            return;
+        }
+        ValueAnimator anim = ValueAnimator.ofFloat(start, targetCornerDp);
+        anim.setDuration(durationMs);
+        anim.setInterpolator(new DecelerateInterpolator(1.5f));
+        anim.addUpdateListener(a -> gd.setCornerRadiusDp((float) a.getAnimatedValue()));
+        anim.start();
+    }
+
+    private static int blendOver(int baseColor, int tintColor, float alphaRatio) {
+        float inv = 1f - alphaRatio;
+        int r = Math.min(255, Math.round(Color.red(baseColor) * inv + Color.red(tintColor) * alphaRatio));
+        int g = Math.min(255, Math.round(Color.green(baseColor) * inv + Color.green(tintColor) * alphaRatio));
+        int b = Math.min(255, Math.round(Color.blue(baseColor) * inv + Color.blue(tintColor) * alphaRatio));
+        return Color.rgb(r, g, b);
+    }
+
+    /**
+     * Clean Material 3 chip modeled after PdfReaderPro SortOptionChip:
+     * flat #242329 unselected chip -> soft 12% accent fill + clean accent border when active.
+     */
+    public static void applyTonalChip(View view, boolean selected, int accentColor) {
+        if (view == null) return;
+        float d = view.getResources().getDisplayMetrics().density;
+        if (selected) {
+            int fill = blendOver(0xFF141318, accentColor, 0.16f);
+            GlossGlassDrawable base = new GlossGlassDrawable(
+                    d, 10f, false, false,
+                    new int[]{fill, fill, fill},
+                    0, accentColor, 140,
+                    0.0f, 0, false);
+            attachBackground(view, base, 10f, false, false,
+                    Color.argb(44, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)), true);
+            return;
+        }
+        int fill = 0xFF242329;
+        GlossGlassDrawable base = new GlossGlassDrawable(
+                d, 10f, false, false,
+                new int[]{fill, fill, fill},
+                0, Color.TRANSPARENT, 0,
+                0.0f, 0, false);
+        attachBackground(view, base, 10f, false, false, Color.argb(24, 255, 255, 255), true);
+    }
+
+    /**
+     * Clean Material 3 Folder card modeled after PdfReaderPro FolderItem:
+     * flat #141318 card when unselected, subtle 12% soft accent wash + border when selected.
+     */
+    public static void applyTonalFolderRow(View view, boolean selected, int accentColor) {
+        if (view == null) return;
+        float d = view.getResources().getDisplayMetrics().density;
+        if (selected) {
+            view.setBackground(createTintedDarkGlossDrawable(d, 14f, accentColor, true));
+            return;
+        }
+        int fill = 0xFF141318;
+        GlossGlassDrawable base = new GlossGlassDrawable(
+                d, 14f, false, false,
+                new int[]{fill, fill, fill},
+                0, Color.TRANSPARENT, 0,
+                0.0f, 0, false);
+        attachBackground(view, base, 14f, false, false, Color.argb(22, 255, 255, 255), true);
+    }
+
+    /**
+     * Clean Material 3 tonal action button inside bottom dock:
+     * 16% soft accent wash when tinted (Keep/Delete), solid #242329 when neutral (Undo).
+     */
+    public static void applyActionWellMatte(View view, float cornerDp, int accentColor, boolean tinted) {
+        if (view == null) return;
+        float d = view.getResources().getDisplayMetrics().density;
+        int fill = tinted ? blendOver(0xFF1A191F, accentColor, 0.16f) : 0xFF242329;
+        int strokeColor = tinted ? accentColor : Color.TRANSPARENT;
+        int strokeAlpha = tinted ? 86 : 0;
+        GlossGlassDrawable base = new GlossGlassDrawable(
+                d, cornerDp, false, false,
+                new int[]{fill, fill, fill}, 0, strokeColor, strokeAlpha,
+                0.0f, 0, false);
+        int ripple = tinted
+                ? Color.argb(46, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                : Color.argb(26, 255, 255, 255);
+        view.setBackground(wrapRipple(d, base, cornerDp, false, false, ripple));
+    }
+
+    /**
+     * Builds a clean Material 3 tonal surface container with subtle soft accent fill.
      */
     public static Drawable createTintedGlassBackground(
             float density, int accentColor, float cornerRadiusDp) {
@@ -189,14 +323,16 @@ public final class GlassEffectHelper {
     public static void applyDarkGloss(View view, float cornerDp, int accentBounceColor, boolean clickable) {
         if (view == null) return;
         float d = view.getResources().getDisplayMetrics().density;
-        int bounce = accentBounceColor == 0 ? Color.WHITE : accentBounceColor;
-        int bounceAlpha = accentBounceColor == 0 ? 52 : 118;
+        boolean isDock = accentBounceColor == 0;
+        int fill = isDock ? 0xFF141318 : (clickable ? 0xFF1A191F : 0xFF141318);
+        int strokeColor = 0xFF2E2D36;
+        int strokeAlpha = (isDock || !clickable) ? 255 : 0;
         GlossGlassDrawable base = new GlossGlassDrawable(
                 d, cornerDp, false, false,
-                new int[]{Color.argb(206, 22, 29, 44), Color.argb(190, 12, 16, 26), Color.argb(206, 9, 12, 20)},
-                96, bounce, bounceAlpha,
-                0.24f, 44, true);
-        attachBackground(view, base, cornerDp, false, false, Color.argb(46, 255, 255, 255), clickable);
+                new int[]{fill, fill, fill},
+                0, strokeColor, strokeAlpha,
+                0.0f, 0, false);
+        attachBackground(view, base, cornerDp, false, false, Color.argb(28, 255, 255, 255), clickable);
     }
 
     public static void applyTintedDarkGloss(
@@ -209,90 +345,48 @@ public final class GlassEffectHelper {
 
     private static Drawable createTintedDarkGlossDrawable(
             float density, float cornerDp, int accentColor, boolean clickable) {
-        int r = Color.red(accentColor);
-        int g = Color.green(accentColor);
-        int b = Color.blue(accentColor);
-        int[] bodyColors = new int[]{
-                Color.argb(220, Math.min(255, 16 + Math.round(r * 0.17f)),
-                        Math.min(255, 20 + Math.round(g * 0.17f)),
-                        Math.min(255, 30 + Math.round(b * 0.17f))),
-                Color.argb(204, Math.min(255, 10 + Math.round(r * 0.10f)),
-                        Math.min(255, 13 + Math.round(g * 0.10f)),
-                        Math.min(255, 20 + Math.round(b * 0.10f))),
-                Color.argb(218, Math.min(255, 8 + Math.round(r * 0.13f)),
-                        Math.min(255, 11 + Math.round(g * 0.13f)),
-                        Math.min(255, 17 + Math.round(b * 0.13f)))
-        };
+        int fill = blendOver(0xFF141318, accentColor, 0.14f);
         GlossGlassDrawable base = new GlossGlassDrawable(
                 density, cornerDp, false, false,
-                bodyColors, 115, accentColor, 165, 0.24f, 48, true);
+                new int[]{fill, fill, fill}, 0, accentColor, 110, 0.0f, 0, false);
         if (!clickable) {
             return base;
         }
-        return wrapRipple(density, base, cornerDp, false, false, Color.argb(56, r, g, b));
+        return wrapRipple(density, base, cornerDp, false, false,
+                Color.argb(44, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor)));
     }
 
     public static void applyGemCtaGloss(View view, float cornerDp, int accentColor) {
         if (view == null) return;
         float d = view.getResources().getDisplayMetrics().density;
-        int r = Color.red(accentColor);
-        int g = Color.green(accentColor);
-        int b = Color.blue(accentColor);
-        int[] bodyColors = new int[]{
-                Color.argb(232, Math.min(255, Math.round(r * 1.06f) + 12),
-                        Math.min(255, Math.round(g * 1.06f) + 12),
-                        Math.min(255, Math.round(b * 1.06f) + 12)),
-                Color.argb(226, r, g, b),
-                Color.argb(236, Math.round(r * 0.78f), Math.round(g * 0.78f), Math.round(b * 0.78f))
-        };
+        int solid = Color.rgb(Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor));
         GlossGlassDrawable base = new GlossGlassDrawable(
                 d, cornerDp, false, false,
-                bodyColors, 150, Color.WHITE, 90, 0.28f, 66, true);
-        view.setBackground(wrapRipple(d, base, cornerDp, false, false, Color.argb(68, 255, 255, 255)));
+                new int[]{solid, solid, solid}, 0, Color.TRANSPARENT, 0, 0.0f, 0, false);
+        view.setBackground(wrapRipple(d, base, cornerDp, false, false, Color.argb(46, 255, 255, 255)));
     }
 
     public static void applyOvalOrbGloss(View view, int accentColor, boolean tinted) {
         if (view == null) return;
         float d = view.getResources().getDisplayMetrics().density;
-        int r = Color.red(accentColor);
-        int g = Color.green(accentColor);
-        int b = Color.blue(accentColor);
-        int[] bodyColors = tinted
-                ? new int[]{
-                        Color.argb(218, Math.min(255, 14 + Math.round(r * 0.20f)),
-                                Math.min(255, 18 + Math.round(g * 0.20f)),
-                                Math.min(255, 28 + Math.round(b * 0.20f))),
-                        Color.argb(202, Math.min(255, 9 + Math.round(r * 0.11f)),
-                                Math.min(255, 12 + Math.round(g * 0.11f)),
-                                Math.min(255, 19 + Math.round(b * 0.11f))),
-                        Color.argb(218, Math.min(255, 7 + Math.round(r * 0.14f)),
-                                Math.min(255, 9 + Math.round(g * 0.14f)),
-                                Math.min(255, 15 + Math.round(b * 0.14f)))
-                }
-                : new int[]{
-                        Color.argb(210, 24, 31, 48),
-                        Color.argb(196, 13, 18, 29),
-                        Color.argb(212, 9, 13, 21)
-                };
+        int fill = tinted ? blendOver(0xFF141318, accentColor, 0.15f) : 0xFF242329;
         GlossGlassDrawable base = new GlossGlassDrawable(
                 d, 0f, true, false,
-                bodyColors, 125, tinted ? accentColor : Color.WHITE, tinted ? 175 : 70,
-                0.35f, 54, true);
-        int ripple = tinted ? Color.argb(60, r, g, b) : Color.argb(46, 255, 255, 255);
+                new int[]{fill, fill, fill}, 0, tinted ? accentColor : Color.TRANSPARENT, tinted ? 86 : 0,
+                0.0f, 0, false);
+        int ripple = tinted
+                ? Color.argb(44, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                : Color.argb(28, 255, 255, 255);
         view.setBackground(wrapRipple(d, base, 0f, true, false, ripple));
     }
 
     public static void applySheetGloss(View view, float cornerDp, boolean topCornersOnly) {
         if (view == null) return;
         float d = view.getResources().getDisplayMetrics().density;
-        int[] bodyColors = new int[]{
-                Color.argb(212, 20, 26, 40),
-                Color.argb(202, 12, 16, 26),
-                Color.argb(216, 8, 11, 18)
-        };
+        int fill = 0xFF0F0E14;
         GlossGlassDrawable base = new GlossGlassDrawable(
                 d, cornerDp, false, topCornersOnly,
-                bodyColors, 108, Color.WHITE, 48, 0.14f, 34, true);
+                new int[]{fill, fill, fill}, 0, 0xFF2E2D36, topCornersOnly ? 0 : 255, 0.0f, 0, false);
         view.setBackground(base);
     }
 
@@ -357,13 +451,49 @@ public final class GlassEffectHelper {
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
     }
 
+    private static volatile BitmapShader cachedMatteNoiseShader;
+
+    private static BitmapShader getMatteNoiseShader() {
+        BitmapShader existing = cachedMatteNoiseShader;
+        if (existing != null) {
+            return existing;
+        }
+        synchronized (GlassEffectHelper.class) {
+            if (cachedMatteNoiseShader != null) {
+                return cachedMatteNoiseShader;
+            }
+            final int size = 96;
+            int[] pixels = new int[size * size];
+            int state = 0x5EEDBEEF;
+            for (int i = 0; i < pixels.length; i++) {
+                state ^= state << 13;
+                state ^= state >>> 17;
+                state ^= state << 5;
+                int bucket = (state >>> 24) & 0xFF;
+                if (bucket < 86) {
+                    int a = 10 + ((state >>> 8) & 0x07);
+                    pixels[i] = Color.argb(a, 255, 255, 255);
+                } else if (bucket < 172) {
+                    int a = 12 + ((state >>> 12) & 0x09);
+                    pixels[i] = Color.argb(a, 0, 0, 0);
+                } else {
+                    pixels[i] = Color.TRANSPARENT;
+                }
+            }
+            Bitmap noise = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
+            BitmapShader shader = new BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            cachedMatteNoiseShader = shader;
+            return shader;
+        }
+    }
+
     /**
-     * Custom glossy glassmorphism shader supporting directional TL->BR bezel strokes,
-     * sharp upper-lip specular reflections, inner double-refraction rings, and gleam sweeps.
+     * Custom frosted obsidian matte shader supporting procedural bead-blasted micro-grain,
+     * overhead diffused edges, Material 3 live corner morphing, and velvet tinted washes.
      */
     public static final class GlossGlassDrawable extends Drawable {
         private final float density;
-        private final float requestedCornerDp;
+        private float requestedCornerDp;
         private final boolean isOval;
         private final boolean topCornersOnly;
         private final int[] bodyColors;
@@ -375,6 +505,7 @@ public final class GlassEffectHelper {
         private final boolean drawInnerRing;
 
         private final Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint noisePaint = new Paint();
         private final Paint lipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint outerRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint innerRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -417,14 +548,32 @@ public final class GlassEffectHelper {
             this.drawInnerRing = drawInnerRing;
 
             bodyPaint.setStyle(Paint.Style.FILL);
+            noisePaint.setStyle(Paint.Style.FILL);
+            noisePaint.setShader(getMatteNoiseShader());
             lipPaint.setStyle(Paint.Style.FILL);
             outerRimPaint.setStyle(Paint.Style.STROKE);
-            outerRimPaint.setStrokeWidth(1.15f * density);
+            outerRimPaint.setStrokeWidth(0.75f * density);
             innerRingPaint.setStyle(Paint.Style.STROKE);
-            innerRingPaint.setStrokeWidth(0.8f * density);
+            innerRingPaint.setStrokeWidth(0.75f * density);
             gleamPaint.setStyle(Paint.Style.FILL);
             pressPaint.setStyle(Paint.Style.FILL);
-            pressPaint.setColor(Color.argb(24, 255, 255, 255));
+            pressPaint.setColor(Color.argb(14, 255, 255, 255));
+        }
+
+        public float getCornerRadiusDp() {
+            return requestedCornerDp;
+        }
+
+        public void setCornerRadiusDp(float cornerDp) {
+            if (Math.abs(cornerDp - this.requestedCornerDp) < 0.05f) {
+                return;
+            }
+            this.requestedCornerDp = Math.max(0f, cornerDp);
+            Rect b = getBounds();
+            if (b.width() > 0 && b.height() > 0) {
+                rebuildGeometryAndShaders(b);
+            }
+            invalidateSelf();
         }
 
         public void playGleam() {
@@ -461,7 +610,7 @@ public final class GlassEffectHelper {
             lastW = w;
             lastH = h;
 
-            float strokeHalf = (1.15f * density) * 0.5f;
+            float strokeHalf = (0.75f * density) * 0.5f;
             float left = bounds.left + strokeHalf;
             float top = bounds.top + strokeHalf;
             float right = bounds.right - strokeHalf;
@@ -501,44 +650,51 @@ public final class GlassEffectHelper {
                 innerPath.addRoundRect(workRect, cornerRadii, Path.Direction.CW);
             }
 
-            bodyPaint.setShader(new LinearGradient(
-                    0f, bounds.top, 0f, bounds.bottom,
-                    bodyColors, new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
+            if (bodyColors != null && bodyColors.length >= 3 && bodyColors[0] == bodyColors[2]) {
+                bodyPaint.setShader(null);
+                bodyPaint.setColor(bodyColors[0]);
+            } else {
+                bodyPaint.setShader(new LinearGradient(
+                        0f, bounds.top, 0f, bounds.bottom,
+                        bodyColors, new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
+            }
 
-            float lipH = Math.max(12f * density, h * topLipFraction);
-            lipPaint.setShader(new LinearGradient(
-                    0f, bounds.top, 0f, bounds.top + lipH,
-                    new int[]{
-                            Color.argb(topLipAlpha, 255, 255, 255),
-                            Color.argb(Math.max(4, topLipAlpha / 4), 255, 255, 255),
-                            Color.TRANSPARENT
-                    },
-                    new float[]{0f, 0.42f, 1f},
-                    Shader.TileMode.CLAMP));
+            if (topLipAlpha > 0) {
+                float lipH = Math.max(12f * density, h * topLipFraction);
+                lipPaint.setShader(new LinearGradient(
+                        0f, bounds.top, 0f, bounds.top + lipH,
+                        new int[]{
+                                Color.argb(topLipAlpha, 255, 255, 255),
+                                Color.argb(Math.max(4, topLipAlpha / 4), 255, 255, 255),
+                                Color.TRANSPARENT
+                        },
+                        new float[]{0f, 0.42f, 1f},
+                        Shader.TileMode.CLAMP));
+            } else {
+                lipPaint.setShader(null);
+            }
 
             int bR = Color.red(bounceAccentColor);
             int bG = Color.green(bounceAccentColor);
             int bB = Color.blue(bounceAccentColor);
-            outerRimPaint.setShader(new LinearGradient(
-                    bounds.left, bounds.top, bounds.right, bounds.bottom,
-                    new int[]{
-                            Color.argb(rimTopWhiteAlpha, 255, 255, 255),
-                            Color.argb(26, 255, 255, 255),
-                            Color.argb(14, 255, 255, 255),
-                            Color.argb(bounceAlpha, bR, bG, bB)
-                    },
-                    new float[]{0f, 0.36f, 0.72f, 1f},
-                    Shader.TileMode.CLAMP));
+            if (rimTopWhiteAlpha == 0 && bounceAlpha > 0) {
+                outerRimPaint.setShader(null);
+                outerRimPaint.setStrokeWidth(1.1f * density);
+                outerRimPaint.setColor(Color.argb(bounceAlpha, bR, bG, bB));
+            } else if (rimTopWhiteAlpha > 0 || bounceAlpha > 0) {
+                outerRimPaint.setStrokeWidth(0.9f * density);
+                outerRimPaint.setShader(new LinearGradient(
+                        0f, bounds.top, 0f, bounds.bottom,
+                        new int[]{
+                                Color.argb(rimTopWhiteAlpha, 255, 255, 255),
+                                Color.argb(Math.max(4, rimTopWhiteAlpha / 3), 255, 255, 255),
+                                Color.argb(bounceAlpha, bR, bG, bB)
+                        },
+                        new float[]{0f, 0.45f, 1f},
+                        Shader.TileMode.CLAMP));
+            }
 
-            innerRingPaint.setShader(new LinearGradient(
-                    0f, bounds.top, 0f, bounds.bottom,
-                    new int[]{
-                            Color.argb(38, 255, 255, 255),
-                            Color.TRANSPARENT,
-                            Color.argb(24, bR, bG, bB)
-                    },
-                    new float[]{0f, 0.40f, 1f},
-                    Shader.TileMode.CLAMP));
+            innerRingPaint.setShader(null);
         }
 
         @Override
@@ -551,57 +707,35 @@ public final class GlassEffectHelper {
 
             canvas.drawPath(bodyPath, bodyPaint);
 
-            canvas.save();
-            canvas.clipPath(bodyPath);
-            canvas.drawRect(b.left, b.top, b.right, b.bottom, lipPaint);
-            if (gleamPhase >= -0.4f && gleamPhase <= 1.5f) {
-                float cx = b.left + b.width() * gleamPhase;
-                float band = Math.max(48f * density, b.width() * 0.28f);
-                gleamPaint.setShader(new LinearGradient(
-                        cx - band, b.top, cx + band, b.bottom,
-                        new int[]{Color.TRANSPARENT, Color.argb(46, 255, 255, 255), Color.TRANSPARENT},
-                        new float[]{0f, 0.5f, 1f},
-                        Shader.TileMode.CLAMP));
-                canvas.drawRect(b, gleamPaint);
+            if (topLipAlpha > 0) {
+                canvas.save();
+                canvas.clipPath(bodyPath);
+                canvas.drawRect(b.left, b.top, b.right, b.bottom, lipPaint);
+                canvas.restore();
             }
-            if (pressed) {
-                canvas.drawRect(b, pressPaint);
-            }
-            canvas.restore();
 
             if (drawInnerRing) {
                 canvas.drawPath(innerPath, innerRingPaint);
             }
-            canvas.drawPath(bodyPath, outerRimPaint);
+            if (rimTopWhiteAlpha > 0 || bounceAlpha > 0) {
+                canvas.drawPath(bodyPath, outerRimPaint);
+            }
         }
 
         @Override
         public boolean isStateful() {
-            return true;
+            return false;
         }
 
         @Override
         protected boolean onStateChange(int[] state) {
-            boolean nowPressed = false;
-            if (state != null) {
-                for (int s : state) {
-                    if (s == android.R.attr.state_pressed) {
-                        nowPressed = true;
-                        break;
-                    }
-                }
-            }
-            if (nowPressed != pressed) {
-                pressed = nowPressed;
-                invalidateSelf();
-                return true;
-            }
             return super.onStateChange(state);
         }
 
         @Override
         public void setAlpha(int alpha) {
             bodyPaint.setAlpha(alpha);
+            noisePaint.setAlpha(alpha);
             lipPaint.setAlpha(alpha);
             outerRimPaint.setAlpha(alpha);
             innerRingPaint.setAlpha(alpha);
@@ -632,6 +766,7 @@ public final class GlassEffectHelper {
             }
         }
 
+        @SuppressWarnings("deprecation")
         @Override
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;

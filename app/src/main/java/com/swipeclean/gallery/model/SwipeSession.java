@@ -100,7 +100,11 @@ public final class SwipeSession {
     }
 
     public void setDocTypeFilter(DocTypeFilter filter) {
-        DocTypeFilter next = filter != null ? filter : DocTypeFilter.ALL;
+        DocTypeFilter next = (filter == null
+                || filter == DocTypeFilter.ARCHIVE
+                || filter == DocTypeFilter.TEXT)
+                ? DocTypeFilter.ALL
+                : filter;
         if (next != docTypeFilter) {
             docTypeFilter = next;
             undoStack.clear();
@@ -452,6 +456,26 @@ public final class SwipeSession {
 
     public int getKeptCount() {
         return keptIds.size();
+    }
+
+    public int getActiveBucketTotalCount() {
+        int total = 0;
+        for (PhotoItem item : allPhotos) {
+            if (matchesActiveBucket(item)) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    public int getActiveBucketReviewedCount() {
+        int reviewed = 0;
+        for (PhotoItem item : allPhotos) {
+            if (matchesActiveBucket(item) && (keptIds.contains(item.id) || binIds.contains(item.id))) {
+                reviewed++;
+            }
+        }
+        return reviewed;
     }
 
     public boolean canUndo() {
