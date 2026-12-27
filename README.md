@@ -12,9 +12,38 @@
 [![APK Size](https://img.shields.io/badge/APK-~268_KB-A78BFA?style=for-the-badge&labelColor=0D121D)](#download)
 [![License](https://img.shields.io/badge/License-MIT-9AA3B5?style=for-the-badge&labelColor=0D121D)](LICENSE)
 
-[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Changelog**](CHANGELOG.md) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Report Bug**](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) · [**Build From Source**](#build)
+[**Download Latest APK**](https://github.com/Abdul-Mutallif/SnapSort/releases/latest) · [**Why SnapSort**](#why-snapsort) · [**Changelog**](CHANGELOG.md) · [**Workspaces**](#workspaces) · [**Gestures**](#gestures) · [**Privacy & Security**](#security) · [**Report Bug**](https://github.com/Abdul-Mutallif/SnapSort/issues/new/choose) · [**Build From Source**](#build)
 
 </div>
+
+---
+
+<a id="why-snapsort"></a>
+
+## 🎯 Why SnapSort Helps — Problem vs. Solution
+
+<table>
+  <tr>
+    <th width="50%" align="left">😫 The Problem: Deleting One by One Wastes Time</th>
+    <th width="50%" align="left">⚡ The SnapSort Solution: Swipe, Compare &amp; Clean Fast</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <ul>
+        <li><b>3–4 slow taps for every single file:</b> In a standard gallery or file manager, cleaning photos means tapping to preview one picture, clicking Delete, confirming the dialog, returning to the grid, and repeating for the very next pic.</li>
+        <li><b>Exhausting on real clutter:</b> Repeating that open → preview → delete loop across hundreds of burst shots, screenshots, WhatsApp forwards, short clips, or old PDFs/APKs quickly becomes tedious and error-prone.</li>
+        <li><b>Hard to spot junk first:</b> Blurry shots and near-identical bursts stay mixed inside huge albums, and system trash deletes feel risky item by item.</li>
+      </ul>
+    </td>
+    <td valign="top">
+      <ul>
+        <li><b>Continuous one-thumb swipe flow:</b> Every item is already previewed full-size on a 120Hz card — flick <b>Left to Keep</b> (immediately revealing the next shot) or <b>Right to Bin</b> in one effortless gesture.</li>
+        <li><b>Smart cleanup shortcuts:</b> Jump straight to <b>Blurry First</b>, group <b>Duplicates</b> side-by-side, rank folders by <b>Largest size</b> or <b>Most items</b>, and sort Photos, Videos &amp; Documents in one place.</li>
+        <li><b>Zero stress, single batch delete:</b> Fix mistakes anytime with <b>100-step Undo</b> or tap inside the <b>Bin</b> to restore, then erase everything staged in one confirmed batch at the end.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -25,8 +54,8 @@
 </div>
 
 1. **Zero interruptions while sorting** — Flick right to stage clutter into the in-app **Bin**; flick left to keep memories and immediately line up the next shot for instant side-by-side comparison; swipe **up** anytime to inspect file metadata and share safely.
-2. **Stay-open `Folders & Sort` + 100-step Undo** — Switch **Photos / Videos / Documents**, file type, sort order, or folder inside the sheet without getting kicked back to the deck after each tap; dismiss with **Back**, swipe back/down, or tap outside when ready.
-3. **Verified deletion & lifetime recap** — Nothing leaves your phone until you tap **Delete from Phone**, confirm the explicit delete alert dialog, and approve Android's native `MediaStore.createDeleteRequest` prompt (Android 11+ photos & videos). Track total space reclaimed with the local **Total freed** counter in **Bin** and **All caught up!**.
+2. **Stay-open `Folders & Sort` + 100-step Undo** — Switch **Photos / Videos / Documents**, file type, sort order, or folder inside a steady-height sheet that auto-scrolls straight to your active sort chip and folder, toggles folders between **Most items** and **Largest size**, and never kicks you back to the deck after each tap; dismiss with **Back**, swipe back/down, or tap outside when ready.
+3. **Clean Bin review & verified batch deletion** — Review staged cards inside a distraction-free Bin viewport without header/footer overlap. Nothing leaves your phone until you tap **Delete from Phone**, confirm the explicit delete alert dialog, and approve Android's native `MediaStore.createDeleteRequest` prompt (Android 11+ photos & videos). Track total space reclaimed with the local **Total freed** counter in **Bin** and **All caught up!**.
 
 ---
 
@@ -97,7 +126,7 @@ Open **Folders & Sort** anytime to switch seamlessly between **Photos**, **Video
 | **Swipe Up on Top Card** | Opens the **File Details & Share** sheet (folder, size, added date, resolution/duration/pages, path, full **Preview**, and scoped **Share**) |
 | **Pinch (`1×–4×`) / Double-Tap** | Zoom directly inside a Photo card without leaving the deck |
 | **Tap Top Card** | Open full-screen inspector (`ZoomImageView` · Scrubbable `VideoView` · Multi-Page `PdfRenderer` / `Open in External App`) |
-| **Tap Folder Pill (`Folders & Sort`)** | Stay-open sheet: switch Workspace, File Type, Order, or Folder, or reset kept counts live — press **Back**, swipe back/down, or tap outside to return to the deck |
+| **Tap Folder Pill (`Folders & Sort`)** | Stay-open sheet: switch Workspace, File Type, Order, or Folder, toggle **Most items / Largest size**, or reset kept counts live — press **Back**, swipe back/down, or tap outside to return to the deck |
 | **Tap Privacy Shield** *(Top Bar)* | Toggles **Privacy Lock** (`FLAG_SECURE`) on/off to block screenshots & Recent Apps previews |
 | **Press & Hold `Hold to compare`** | Temporarily flips top card to reveal your previous kept shot or duplicate group anchor |
 | **Tap Sound Pill** *(Videos)* | Toggle **Muted** / **Sound On** right on the card |

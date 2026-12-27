@@ -4,6 +4,19 @@ All notable releases of **SnapSort** are documented here.
 
 ---
 
+## [v1.3.2] - 2026-12-27
+
+### Added
+- **Folder Sort Toggle (`Most items` / `Largest size`):** Switch folder ranking inside the **Folders & Sort** header while keeping `All …` pinned first, persisted across sessions via `SwipeStateStore`.
+- **Auto-Scroll to Active Selections:** Opening **Folders & Sort** or switching workspaces smoothly scrolls **Order** horizontally to the active sort chip and **Folders** vertically to your active folder.
+- **README Problem -> Solution Guide:** Added a clear side-by-side comparison showing why SnapSort replaces repetitive one-by-one gallery preview-and-delete steps.
+
+### Fixed & Improved
+- **Non-Overlapping Bin Viewport:** Replaced floating translucent Bin overlays with fixed `#0A0A0F` top header and bottom CTA panels so thumbnails scroll cleanly in their own viewport without bleeding behind cards or buttons.
+- **Steady `Folders & Sort` Height & Smooth Tab Transitions:** Kept the sheet height steady when viewing 1-folder or loading states instead of collapsing to one row, and added `170ms` `AutoTransition` choreography between Photos, Videos, and Documents.
+
+---
+
 ## [v1.3.1] - 2026-12-26
 
 ### Added

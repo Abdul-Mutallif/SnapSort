@@ -40,6 +40,7 @@ public final class SwipeStateStore {
     private static final String KEY_SWIPE_COUNT = "total_swipes";
     private static final String KEY_DOC_TREE_URIS = "doc_tree_uris";
     private static final String KEY_PRIVACY_SCREEN = "privacy_screen_enabled";
+    private static final String KEY_FOLDERS_BY_SIZE = "sort_folders_by_size";
     private static final String KEY_TOTAL_BYTES_FREED = "total_bytes_freed";
     private static final String KEY_TOTAL_ITEMS_DELETED = "total_items_deleted";
 
@@ -321,6 +322,14 @@ public final class SwipeStateStore {
 
     public void setPrivacyScreenEnabled(boolean enabled) {
         imagePrefs.edit().putBoolean(KEY_PRIVACY_SCREEN, enabled).apply();
+    }
+
+    public boolean isSortFoldersBySize() {
+        return imagePrefs.getBoolean(KEY_FOLDERS_BY_SIZE, false);
+    }
+
+    public void setSortFoldersBySize(boolean bySize) {
+        imagePrefs.edit().putBoolean(KEY_FOLDERS_BY_SIZE, bySize).apply();
     }
 
     public long getTotalBytesFreed() {

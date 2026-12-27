@@ -522,6 +522,7 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                     buckets,
                     session.getActiveBucketId(),
                     session.getSortMode(),
+                    store.isSortFoldersBySize(),
                     hasWorkspaceAccess(workspaceMode),
                     store.isPrivacyScreenEnabled(),
                     new AlbumPickerDialog.Listener() {
@@ -588,6 +589,11 @@ public final class MainActivity extends Activity implements SwipeDeckView.Listen
                         @Override
                         public void onFeedbackRequested() {
                             openFeedbackDialog(false);
+                        }
+
+                        @Override
+                        public void onFolderSortToggled(boolean sortBySize) {
+                            store.setSortFoldersBySize(sortBySize);
                         }
 
                         @Override

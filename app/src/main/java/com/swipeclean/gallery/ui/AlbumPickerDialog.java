@@ -7,6 +7,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -19,6 +21,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -55,6 +58,7 @@ public final class AlbumPickerDialog {
         void onResetKeptRequested();
         void onRequestPermissionRequested();
         void onFeedbackRequested();
+        void onFolderSortToggled(boolean sortBySize);
         void onSheetDismissed();
     }
 
@@ -74,6 +78,7 @@ public final class AlbumPickerDialog {
         private final ImageView headerIcon;
         private final TextView resetBtn;
         private final TextView feedbackBtn;
+        private final TextView folderSortBtn;
 
         private final View segBar;
         private final View thumb;
@@ -88,7 +93,8 @@ public final class AlbumPickerDialog {
         private final TextView txtDocs;
 
         private final View docTypeLabel;
-        private final View docTypeScroll;
+        private final HorizontalScrollView docTypeScroll;
+        private final HorizontalScrollView sortScroll;
         private final TextView chipDocAll;
         private final TextView chipDocPdf;
         private final TextView chipDocOffice;
@@ -107,6 +113,7 @@ public final class AlbumPickerDialog {
         private SwipeSession.DocTypeFilter docType;
         private SwipeSession.SortMode sortMode;
         private String activeBucketId;
+        private boolean sortFoldersBySize;
         private int slotWidth;
         private boolean dismissing;
 
@@ -120,6 +127,7 @@ public final class AlbumPickerDialog {
                 List<AlbumBucket> buckets,
                 String activeBucketId,
                 SwipeSession.SortMode sortMode,
+                boolean sortFoldersBySize,
                 boolean hasAccess,
                 Listener listener) {
             this.dialog = dialog;
@@ -130,11 +138,13 @@ public final class AlbumPickerDialog {
             this.docType = docType != null ? docType : SwipeSession.DocTypeFilter.ALL;
             this.activeBucketId = activeBucketId != null ? activeBucketId : AlbumBucket.ALL_ID;
             this.sortMode = SwipeSession.normalizeSortForWorkspace(sortMode, this.workspace);
+            this.sortFoldersBySize = sortFoldersBySize;
 
             this.headerBadge = sheetRoot.findViewById(R.id.sheet_header_badge);
             this.headerIcon = sheetRoot.findViewById(R.id.sheet_header_icon);
             this.resetBtn = sheetRoot.findViewById(R.id.btn_reset_kept);
             this.feedbackBtn = sheetRoot.findViewById(R.id.btn_sheet_feedback);
+            this.folderSortBtn = sheetRoot.findViewById(R.id.btn_folder_sort);
 
             this.segBar = sheetRoot.findViewById(R.id.workspace_segmented_bar);
             this.thumb = sheetRoot.findViewById(R.id.segment_thumb);
@@ -150,6 +160,7 @@ public final class AlbumPickerDialog {
 
             this.docTypeLabel = sheetRoot.findViewById(R.id.doc_type_section_label);
             this.docTypeScroll = sheetRoot.findViewById(R.id.doc_type_scroll);
+            this.sortScroll = sheetRoot.findViewById(R.id.sort_scroll);
             this.chipDocAll = sheetRoot.findViewById(R.id.chip_doc_all);
             this.chipDocPdf = sheetRoot.findViewById(R.id.chip_doc_pdf);
             this.chipDocOffice = sheetRoot.findViewById(R.id.chip_doc_office);
@@ -171,6 +182,7 @@ public final class AlbumPickerDialog {
                     this.workspace,
                     buckets,
                     this.activeBucketId,
+                    this.sortFoldersBySize,
                     hasAccess,
                     false,
                     bucket -> selectBucket(bucket, listener),
@@ -182,11 +194,14 @@ public final class AlbumPickerDialog {
             this.recycler.setAdapter(this.adapter);
 
             bindInteractions(listener);
-            updateRecyclerHeight(buckets != null ? buckets.size() : 0, hasAccess, false);
+            updateRecyclerHeight();
             renderHeader();
+            renderFolderSortButton();
             renderWorkspaceTabs(false);
             renderDocTypeChips();
             renderSortChips();
+            scrollSortChipIntoView();
+            scrollActiveFolderIntoView();
         }
 
         public boolean isShowing() {
@@ -240,17 +255,33 @@ public final class AlbumPickerDialog {
             }
             WorkspaceMode resolvedWs = nextWorkspace != null ? nextWorkspace : WorkspaceMode.IMAGES;
             boolean wsChanged = resolvedWs != this.workspace;
+            if (wsChanged) {
+                beginSheetTransition();
+            }
             this.workspace = resolvedWs;
             this.docType = nextDocType != null ? nextDocType : SwipeSession.DocTypeFilter.ALL;
             this.activeBucketId = nextBucketId != null ? nextBucketId : AlbumBucket.ALL_ID;
             this.sortMode = SwipeSession.normalizeSortForWorkspace(nextSortMode, this.workspace);
 
             renderHeader();
+            renderFolderSortButton();
             renderWorkspaceTabs(wsChanged);
             renderDocTypeChips();
             renderSortChips();
-            this.adapter.update(this.workspace, buckets, this.activeBucketId, hasAccess, isLoading);
-            updateRecyclerHeight(buckets != null ? buckets.size() : 0, hasAccess, isLoading);
+            this.adapter.update(
+                    this.workspace,
+                    buckets,
+                    this.activeBucketId,
+                    this.sortFoldersBySize,
+                    hasAccess,
+                    isLoading);
+            updateRecyclerHeight();
+            if (wsChanged) {
+                scrollSortChipIntoView();
+            }
+            if (!isLoading && hasAccess) {
+                scrollActiveFolderIntoView();
+            }
         }
 
         private void selectBucket(AlbumBucket bucket, Listener listener) {
@@ -287,6 +318,19 @@ public final class AlbumPickerDialog {
                     }
                 });
             }
+            if (folderSortBtn != null) {
+                GlassEffectHelper.attachMorphingPress(folderSortBtn, 10f, 8f);
+                folderSortBtn.setOnClickListener(v -> {
+                    if (dismissing) return;
+                    this.sortFoldersBySize = !this.sortFoldersBySize;
+                    renderFolderSortButton();
+                    this.adapter.setSortBySize(this.sortFoldersBySize);
+                    scrollActiveFolderIntoView();
+                    if (listener != null) {
+                        listener.onFolderSortToggled(this.sortFoldersBySize);
+                    }
+                });
+            }
 
             GlassEffectHelper.applyDarkGloss(segBar, 12f, Color.WHITE, false);
             GlassEffectHelper.attachLiquidPress(tabPhotos);
@@ -307,14 +351,23 @@ public final class AlbumPickerDialog {
                 if (dismissing || target == workspace) {
                     return;
                 }
+                beginSheetTransition();
                 this.workspace = target;
                 this.sortMode = SwipeSession.normalizeSortForWorkspace(this.sortMode, target);
                 renderHeader();
+                renderFolderSortButton();
                 renderWorkspaceTabs(true);
                 renderDocTypeChips();
                 renderSortChips();
-                this.adapter.update(target, Collections.emptyList(), AlbumBucket.ALL_ID, true, true);
-                updateRecyclerHeight(0, true, true);
+                this.adapter.update(
+                        target,
+                        Collections.emptyList(),
+                        AlbumBucket.ALL_ID,
+                        this.sortFoldersBySize,
+                        true,
+                        true);
+                updateRecyclerHeight();
+                scrollSortChipIntoView();
                 if (listener != null) {
                     listener.onWorkspaceSelected(target);
                 }
@@ -440,6 +493,26 @@ public final class AlbumPickerDialog {
             }
         }
 
+        private void renderFolderSortButton() {
+            if (folderSortBtn == null) {
+                return;
+            }
+            int activeAccent = resolveWorkspaceAccent(context, workspace);
+            folderSortBtn.setText(sortFoldersBySize ? R.string.folder_sort_size : R.string.folder_sort_count);
+            GlassEffectHelper.applyTonalChip(folderSortBtn, sortFoldersBySize, activeAccent);
+            folderSortBtn.setTextColor(sortFoldersBySize
+                    ? activeAccent
+                    : context.getColor(R.color.text_secondary));
+        }
+
+        private void beginSheetTransition() {
+            if (sheetRoot instanceof ViewGroup && dialog.isShowing()) {
+                TransitionManager.beginDelayedTransition(
+                        (ViewGroup) sheetRoot,
+                        new AutoTransition().setDuration(170L));
+            }
+        }
+
         private void renderWorkspaceTabs(boolean animateThumb) {
             int muted = context.getColor(R.color.text_secondary);
             int violet = context.getColor(R.color.accent_violet);
@@ -499,17 +572,67 @@ public final class AlbumPickerDialog {
             styleChip(chipDuplicates, sortMode == SwipeSession.SortMode.DUPLICATES, accentColor, secondary, R.drawable.ic_compare);
         }
 
-        private void updateRecyclerHeight(int bucketCount, boolean hasAccess, boolean isLoading) {
+        private void updateRecyclerHeight() {
             int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
-            int estimatedItemPx = Math.round(68f * context.getResources().getDisplayMetrics().density);
-            float maxFrac = workspace == WorkspaceMode.DOCUMENTS ? 0.30f : 0.38f;
-            int maxListHeight = Math.round(screenHeight * maxFrac);
-            int rowCount = (isLoading || !hasAccess) ? 1 : Math.max(1, bucketCount);
-            int desiredHeight = Math.min(maxListHeight, rowCount * estimatedItemPx);
+            float density = context.getResources().getDisplayMetrics().density;
+            float frac = workspace == WorkspaceMode.DOCUMENTS ? 0.28f : 0.35f;
+            int minHeight = Math.round(Math.min(180f * density, screenHeight * 0.24f));
+            int maxHeight = Math.round(screenHeight * 0.38f);
+            int desiredHeight = Math.max(minHeight, Math.min(maxHeight, Math.round(screenHeight * frac)));
             ViewGroup.LayoutParams lp = recycler.getLayoutParams();
             if (lp.height != desiredHeight) {
                 lp.height = desiredHeight;
                 recycler.setLayoutParams(lp);
+            }
+        }
+
+        private void scrollSortChipIntoView() {
+            View activeChip = resolveActiveSortChip();
+            if (sortScroll == null || activeChip == null || activeChip.getVisibility() != View.VISIBLE) {
+                return;
+            }
+            sortScroll.post(() -> {
+                if (!dialog.isShowing() || activeChip.getVisibility() != View.VISIBLE) {
+                    return;
+                }
+                int targetX = activeChip.getLeft()
+                        - Math.max(0, (sortScroll.getWidth() - activeChip.getWidth()) / 2);
+                sortScroll.smoothScrollTo(Math.max(0, targetX), 0);
+            });
+        }
+
+        private View resolveActiveSortChip() {
+            switch (sortMode) {
+                case OLDEST:
+                    return chipOldest;
+                case LARGEST:
+                    return chipLargest;
+                case BLURRY_FIRST:
+                    return chipBlurry;
+                case LONGEST:
+                    return chipLongest;
+                case SHORT_CLIPS:
+                    return chipShortClips;
+                case OLD_APKS:
+                    return chipOldApks;
+                case DUPLICATES:
+                    return chipDuplicates;
+                case NEWEST:
+                default:
+                    return chipNewest;
+            }
+        }
+
+        private void scrollActiveFolderIntoView() {
+            int pos = adapter.positionOfBucket(activeBucketId);
+            if (pos > 0 && recycler.getLayoutManager() instanceof LinearLayoutManager) {
+                int offsetPx = Math.round(48f * context.getResources().getDisplayMetrics().density);
+                recycler.post(() -> {
+                    if (dialog.isShowing() && recycler.getLayoutManager() instanceof LinearLayoutManager) {
+                        ((LinearLayoutManager) recycler.getLayoutManager())
+                                .scrollToPositionWithOffset(pos, offsetPx);
+                    }
+                });
             }
         }
     }
@@ -524,6 +647,7 @@ public final class AlbumPickerDialog {
             List<AlbumBucket> buckets,
             String activeBucketId,
             SwipeSession.SortMode activeSortMode,
+            boolean sortFoldersBySize,
             boolean hasAccess,
             boolean privacyScreenEnabled,
             Listener listener) {
@@ -601,6 +725,7 @@ public final class AlbumPickerDialog {
                 buckets,
                 activeBucketId,
                 activeSortMode,
+                sortFoldersBySize,
                 hasAccess,
                 listener);
         holder[0] = controller;
@@ -728,6 +853,7 @@ public final class AlbumPickerDialog {
         private WorkspaceMode workspace;
         private final List<AlbumBucket> buckets = new ArrayList<>();
         private String activeBucketId;
+        private boolean sortBySize;
         private boolean hasAccess;
         private boolean isLoading;
         private final BucketClick onClick;
@@ -742,6 +868,7 @@ public final class AlbumPickerDialog {
                 WorkspaceMode workspace,
                 List<AlbumBucket> initialBuckets,
                 String activeBucketId,
+                boolean sortBySize,
                 boolean hasAccess,
                 boolean isLoading,
                 BucketClick onClick,
@@ -751,16 +878,23 @@ public final class AlbumPickerDialog {
             this.onRequestAccess = onRequestAccess;
             this.textPrimary = context.getColor(R.color.text_primary);
             this.textSecondary = context.getColor(R.color.text_secondary);
-            applyData(workspace, initialBuckets, activeBucketId, hasAccess, isLoading);
+            applyData(workspace, initialBuckets, activeBucketId, sortBySize, hasAccess, isLoading);
         }
 
         void update(
                 WorkspaceMode nextWorkspace,
                 List<AlbumBucket> nextBuckets,
                 String nextBucketId,
+                boolean nextSortBySize,
                 boolean nextHasAccess,
                 boolean nextLoading) {
-            applyData(nextWorkspace, nextBuckets, nextBucketId, nextHasAccess, nextLoading);
+            applyData(nextWorkspace, nextBuckets, nextBucketId, nextSortBySize, nextHasAccess, nextLoading);
+            notifyDataSetChanged();
+        }
+
+        void setSortBySize(boolean nextSortBySize) {
+            this.sortBySize = nextSortBySize;
+            sortFolderBuckets();
             notifyDataSetChanged();
         }
 
@@ -769,20 +903,35 @@ public final class AlbumPickerDialog {
             notifyDataSetChanged();
         }
 
+        int positionOfBucket(String bucketId) {
+            if (isLoading || !hasAccess || bucketId == null) {
+                return -1;
+            }
+            for (int i = 0; i < buckets.size(); i++) {
+                if (bucketId.equals(buckets.get(i).id)) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         private void applyData(
                 WorkspaceMode nextWorkspace,
                 List<AlbumBucket> nextBuckets,
                 String nextBucketId,
+                boolean nextSortBySize,
                 boolean nextHasAccess,
                 boolean nextLoading) {
             this.workspace = nextWorkspace != null ? nextWorkspace : WorkspaceMode.IMAGES;
             this.activeBucketId = nextBucketId != null ? nextBucketId : AlbumBucket.ALL_ID;
+            this.sortBySize = nextSortBySize;
             this.hasAccess = nextHasAccess;
             this.isLoading = nextLoading;
             this.accent = resolveWorkspaceAccent(context, this.workspace);
             this.buckets.clear();
             if (nextBuckets != null) {
                 this.buckets.addAll(nextBuckets);
+                sortFolderBuckets();
             }
             long maxNonAll = 0L;
             long maxAny = 0L;
@@ -791,6 +940,20 @@ public final class AlbumPickerDialog {
                 if (!b.isAll() && b.unreviewedBytes > maxNonAll) maxNonAll = b.unreviewedBytes;
             }
             this.maxFolderBytes = Math.max(1L, maxNonAll > 0L ? maxNonAll : maxAny);
+        }
+
+        private void sortFolderBuckets() {
+            this.buckets.sort((a, b) -> {
+                if (a.isAll() != b.isAll()) {
+                    return a.isAll() ? -1 : 1;
+                }
+                if (sortBySize) {
+                    int byBytes = Long.compare(b.unreviewedBytes, a.unreviewedBytes);
+                    return byBytes != 0 ? byBytes : Integer.compare(b.unreviewedCount, a.unreviewedCount);
+                }
+                int byCount = Integer.compare(b.unreviewedCount, a.unreviewedCount);
+                return byCount != 0 ? byCount : Long.compare(b.unreviewedBytes, a.unreviewedBytes);
+            });
         }
 
         @Override

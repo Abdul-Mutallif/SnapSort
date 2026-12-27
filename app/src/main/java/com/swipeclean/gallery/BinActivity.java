@@ -152,22 +152,20 @@ public final class BinActivity extends Activity implements BinAdapter.Listener {
         GlassEffectHelper.applyTintedDarkGloss(btnRestoreAll, 12f, getColor(R.color.keep_emerald), true);
         binSummaryCard.setBackgroundResource(R.drawable.bg_bin_summary);
         GlassEffectHelper.applyGemCtaGloss(btnEmptyBin, 12f, getColor(R.color.delete_coral));
-
-        View.OnLayoutChangeListener padUpdater = (v, l, t, r, b, ol, ot, or, ob) -> syncRecyclerOverlayPadding();
-        binTopOverlay.addOnLayoutChangeListener(padUpdater);
-        bottomBar.addOnLayoutChangeListener(padUpdater);
     }
 
     private void syncRecyclerOverlayPadding() {
-        int hPad = Math.round(9f * getResources().getDisplayMetrics().density);
-        int topPad = Math.max(hPad, binTopOverlay.getHeight());
-        int botPad = Math.max(hPad, bottomBar.getHeight());
-        if (recyclerView.getPaddingTop() != topPad || recyclerView.getPaddingBottom() != botPad) {
-            recyclerView.setPadding(
-                    hPad + sysBarLeft,
-                    topPad,
-                    hPad + sysBarRight,
-                    botPad);
+        float density = getResources().getDisplayMetrics().density;
+        int hPad = Math.round(9f * density);
+        int topPad = Math.round(4f * density);
+        int botPad = Math.round(10f * density);
+        int leftPad = hPad + sysBarLeft;
+        int rightPad = hPad + sysBarRight;
+        if (recyclerView.getPaddingLeft() != leftPad
+                || recyclerView.getPaddingRight() != rightPad
+                || recyclerView.getPaddingTop() != topPad
+                || recyclerView.getPaddingBottom() != botPad) {
+            recyclerView.setPadding(leftPad, topPad, rightPad, botPad);
         }
     }
 

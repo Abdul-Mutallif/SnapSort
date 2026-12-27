@@ -82,6 +82,8 @@
     <string name="privacy_shield_disabled">Privacy Lock OFF</string>
     <string name="sort_section_label">ORDER</string>
     <string name="folders_section_label">FOLDERS</string>
+    <string name="folder_sort_count">Most items</string>
+    <string name="folder_sort_size">Largest size</string>
     <string name="confirm_action_cannot_be_undone">This action cannot be undone</string>
     <string name="doc_type_section_label">FILE TYPE</string>
     <string name="doc_type_all">All</string>
